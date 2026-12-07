@@ -11,7 +11,7 @@ export function RoutePicker() {
 
   const fastest = Math.min(...routes.map((route) => route.durationMinutes))
   const summary = current.viaRoads.length
-    ? `Por ${current.viaRoads.slice(0, 2).join(' y ')}`
+    ? `Ruta ${String.fromCharCode(65 + routeIndex)} por ${current.viaRoads.slice(0, 2).join(' y ')}`
     : `Ruta ${String.fromCharCode(65 + routeIndex)}`
   if (routes.length === 1) {
     return (

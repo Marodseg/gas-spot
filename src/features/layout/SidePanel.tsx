@@ -10,6 +10,7 @@ import { usePreferences } from '../../stores/preferences'
 import { useSession } from '../../stores/session'
 import { chooseRouteFrom, requestLocation, switchMode } from '../search/choose-place'
 import { RoutePicker } from '../route/RoutePicker'
+import { UpcomingStops } from '../route/UpcomingStops'
 import { MAX_ROUTE_RANGE as CORRIDOR_KM, ROUTE_RANGES } from '../../utils/route-stops'
 import { FilterBar } from '../stations/FilterBar'
 import { StationCard, StationCardSkeleton } from '../stations/StationCard'
@@ -106,7 +107,17 @@ interface PanelContentProps {
 }
 
 /** Body of the results panel: list, detail, comparison or settings. */
-export function PanelContent({ visible, scrollRef }: PanelContentProps) {
+export function PanelContent(props: PanelContentProps) {
+  const panel = useSession((state) => state.panel)
+  return (
+    <>
+      <UpcomingStops items={props.visible.ranked} hidden={panel !== 'browse'} />
+      <PanelBody {...props} />
+    </>
+  )
+}
+
+function PanelBody({ visible, scrollRef }: PanelContentProps) {
   const panel = useSession((state) => state.panel)
   const selectedId = useSession((state) => state.selectedId)
   const compareIds = useSession((state) => state.compareIds)

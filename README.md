@@ -47,15 +47,7 @@ src/
   services/         geolocalización y analytics.track
 ```
 
-`calculateBestStation` es una función pura:
-
-1. La referencia con precio es la más cercana o, en ruta, la de menor desvío.
-2. Cerca de un lugar se cuentan los kilómetros de más frente a la referencia. En ruta se cuenta el desvío estimado completo de cada parada, también el de la referencia.
-3. Esos kilómetros se convierten a litros con el consumo indicado y se valoran al precio de la referencia.
-4. El coste estimado es `litros × precio oficial + combustible para el desvío`. El ahorro es la diferencia entre ambos costes estimados.
-5. Se destaca el coste más bajo. No incluye tiempo, peajes ni restricciones de acceso.
-
-El precio por litro es el dato de Precioil. El desvío se muestra siempre como estimación.
+`calculateBestStation` estima el coste de repostar cerca de un lugar: calcula los kilómetros de más respecto a la estación de referencia, los convierte a litros según el consumo indicado y los suma al coste de llenar el depósito. No incluye tiempo, peajes ni restricciones de acceso. En ruta no se presupone que una estación próxima al trazado sea de acceso directo: el precio y el cálculo de desvío, si se ha pedido, se muestran por separado.
 
 ## Desarrollo
 
@@ -109,6 +101,7 @@ La búsqueda de direcciones usa [Photon](https://photon.komoot.io/), el geocodif
 5. «Comprobar desvío» es opcional: solo tras confirmar se envían a [FOSSGIS](https://routing.openstreetmap.de/about.html) las coordenadas públicas de la estación y dos puntos cercanos del tramo. No se envían el GPS ni los extremos del viaje; se evita que los puntos enviados estén cerca de esos extremos. FOSSGIS puede registrar la consulta. Se comparan el recorrido directo y el que pasa por la estación y solo se publica la estimación si el primero coincide con la ruta elegida y el segundo muestra un acceso distinguible. Se pueden enviar hasta dos peticiones por parada, separadas por más de un segundo, sin reintentos automáticos. No incluye tráfico, cierres recientes ni tiempo de repostaje. Los resultados solo se guardan en memoria en la ruta actual.
 6. «Desvío corto calculado» solo muestra paradas comprobadas con hasta 500 m y 2 min adicionales. «Ver desvío en Maps» sigue abriendo el viaje con la gasolinera como parada.
 7. Si falla algún tramo, se puede reintentar la búsqueda de estaciones sin volver a calcular ni cambiar la ruta elegida. El selector indica las carreteras, la duración y la diferencia frente a la más rápida.
+8. «Ya estoy en carretera» pide una posición reciente solo al pulsar y la sitúa sobre la ruta elegida en el navegador. Si dos alternativas coinciden, pide confirmar una; si no puede distinguir el tramo, no muestra resultados. Enseña hasta tres estaciones por delante que coinciden con los filtros y una distancia aproximada por el trazado, sin contar el desvío. La lectura caduca al minuto y no se actualiza sola. No se envían ni guardan las coordenadas del copiloto ni se vuelve a calcular la ruta.
 
 **Cupo.** Las rutas consumen puntos de un grupo propio de Precioil: cada cálculo de `recorridos` cuesta 5 de un límite diario que, en el plan actual, es de 140 puntos por cuenta (todas las claves y todos los usuarios juntos; se renueva a las 00:00 UTC). Por eso cada resultado se guarda 6 horas en `localStorage` y reabrir o recargar un viaje no gasta puntos. Cuando se agota, la app lo explica y ofrece buscar cerca. No se usa `POST /v1/rutas/repostaje` (30 puntos por llamada): con este cupo solo daría para unas cuatro búsquedas al día.
 
@@ -140,7 +133,7 @@ La última búsqueda, el combustible y los ajustes de estimación se guardan en 
 - “Abierta ahora” y el ahorro del desvío son ayudas, no datos oficiales.
 - El mapa usa OpenFreeMap, sin clave de Google Maps ni de CARTO (las teselas de CARTO dejaron de servirse sin API key y devolvían una marca de agua). Photon sigue siendo un servicio gratuito con política de uso. Un tráfico muy alto puede exigir otro proveedor.
 - La browser key es visible para quien descarga la web. Su única protección es la restricción de origin en Precioil.
-- En ruta, el desvío es una estimación geométrica, no un cálculo por carretera, y no distingue el sentido de la marcha en autovías.
+- En ruta, la cercanía al trazado no garantiza un acceso directo. El modo copiloto supone que sigues hacia el destino elegido; no detecta automáticamente el sentido de marcha ni la ruta activa de tu navegador GPS.
 - “Cómo llegar” con parada usa Google Maps en todas las plataformas: los enlaces de Apple Maps no admiten paradas intermedias.
 
 ## Roadmap

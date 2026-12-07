@@ -91,6 +91,17 @@ export function indexLine(line: readonly LngLat[]) {
     const b = points[index]
     cumulative.push((cumulative[index - 1] ?? 0) + (a && b ? Math.hypot(b[0] - a[0], b[1] - a[1]) : 0))
   }
+  function visit(point: Coordinates, callback: (routeKm: number, offRouteKm: number) => void) {
+    const p = project([point.longitude, point.latitude])
+    for (let index = 1; index < points.length; index += 1) {
+      const start = cumulative[index - 1] ?? 0
+      const end = cumulative[index] ?? start
+      if (end === start) continue
+      const { distance, t } = segmentDistance(p, points[index - 1], points[index])
+      callback(start + (end - start) * t, distance)
+    }
+  }
+
   return {
     lengthKm: cumulative[cumulative.length - 1] ?? 0,
     atKm(distance: number): LngLat | null {
@@ -112,17 +123,23 @@ export function indexLine(line: readonly LngLat[]) {
       return [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])]
     },
     locate(point: Coordinates): RoutePosition {
-      const p = project([point.longitude, point.latitude])
       let best: RoutePosition = { routeKm: 0, offRouteKm: Number.POSITIVE_INFINITY }
-      for (let index = 1; index < points.length; index += 1) {
-        const { distance, t } = segmentDistance(p, points[index - 1], points[index])
-        if (distance < best.offRouteKm) {
-          const start = cumulative[index - 1] ?? 0
-          const end = cumulative[index] ?? start
-          best = { routeKm: start + (end - start) * t, offRouteKm: distance }
-        }
-      }
+      visit(point, (routeKm, offRouteKm) => {
+        if (offRouteKm < best.offRouteKm) best = { routeKm, offRouteKm }
+      })
       return best
+    },
+    /** Extent of competing nearby projections, including crossings and repeated road sections. */
+    projectionExtent(point: Coordinates, withinKm: number) {
+      let firstKm = Infinity
+      let lastKm = -Infinity
+      visit(point, (routeKm, offRouteKm) => {
+        if (offRouteKm <= withinKm) {
+          firstKm = Math.min(firstKm, routeKm)
+          lastKm = Math.max(lastKm, routeKm)
+        }
+      })
+      return { firstKm, lastKm }
     },
   }
 }

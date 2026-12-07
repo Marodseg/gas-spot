@@ -63,3 +63,24 @@ function position(geo: Geolocation, options: PositionOptions, signal?: AbortSign
     }
   })
 }
+
+export const MAX_ROAD_ACCURACY_METRES = 100
+
+/** One fresh fix, not an origin, reverse geocoder or background watch. */
+export async function locateOnRoad(signal: AbortSignal) {
+  const geo = typeof navigator === 'undefined' ? undefined : navigator.geolocation
+  if (!geo) return { kind: 'unavailable' } as const
+  try {
+    const fix = await position(geo, { enableHighAccuracy: true, timeout: 8_000, maximumAge: 0 }, signal)
+    const { latitude, longitude, accuracy } = fix.coords
+    if (!isPlausibleCoordinate(latitude, longitude) || !Number.isFinite(accuracy) || accuracy < 0 ||
+      !Number.isFinite(fix.timestamp) || Math.abs(Date.now() - fix.timestamp) > 15_000) {
+      return { kind: 'unavailable' } as const
+    }
+    if (accuracy > MAX_ROAD_ACCURACY_METRES) return { kind: 'imprecise' } as const
+    return { kind: 'fix', point: { latitude, longitude }, accuracy, timestamp: fix.timestamp } as const
+  } catch (error) {
+    const code = error && typeof error === 'object' && 'code' in error ? error.code : null
+    return { kind: code === PERMISSION_DENIED ? 'denied' : 'unavailable' } as const
+  }
+}

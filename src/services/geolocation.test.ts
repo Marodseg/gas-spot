@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { choosePlace, requestLocation } from '../features/search/choose-place'
 import { usePreferences } from '../stores/preferences'
 import { useSession } from '../stores/session'
-import { locate } from './geolocation'
+import { locate, locateOnRoad } from './geolocation'
 
 const original = Object.getOwnPropertyDescriptor(navigator, 'geolocation')
 function mockGeo() {
@@ -44,5 +44,26 @@ describe('locate', () => {
     await pending
     expect(useSession.getState().origin?.label).toBe('Granada')
     expect(useSession.getState().locating).toBe(false)
+  })
+})
+
+describe('ubicación del copiloto', () => {
+  it('pide una única posición fresca y conserva solo los datos necesarios para ubicarla', async () => {
+    const now = Date.now()
+    const request = mockGeo().mockImplementation((success) => success({ ...pos, timestamp: now }))
+    await expect(locateOnRoad(new AbortController().signal)).resolves.toEqual({
+      kind: 'fix', point: { latitude: 37.7027, longitude: -2.9351 }, accuracy: 18, timestamp: now,
+    })
+    expect(request).toHaveBeenCalledOnce()
+    expect(request.mock.calls[0]?.[2]).toMatchObject({ enableHighAccuracy: true, maximumAge: 0 })
+  })
+
+  it('no acepta una ubicación aproximada ni una posición vieja', async () => {
+    mockGeo()
+      .mockImplementationOnce((success) => success({ ...pos, coords: { ...pos.coords, accuracy: 450 }, timestamp: Date.now() }))
+      .mockImplementationOnce((success) => success({ ...pos, timestamp: Date.now() - 60_000 }))
+    const { signal } = new AbortController()
+    await expect(locateOnRoad(signal)).resolves.toEqual({ kind: 'imprecise' })
+    await expect(locateOnRoad(signal)).resolves.toEqual({ kind: 'unavailable' })
   })
 })
