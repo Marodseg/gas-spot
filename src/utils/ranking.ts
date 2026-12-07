@@ -89,6 +89,8 @@ function compareRanked(left: RankedStation, right: RankedStation, sort: SortMode
   switch (sort) {
     case 'price':
       return left.price - right.price || left.station.distanceKm - right.station.distanceKm
+    case 'route_offset':
+      return left.station.distanceKm - right.station.distanceKm || left.price - right.price
     case 'distance':
       // Along a route, "closest" means "next on the way": order by kilometre of the route.
       return (

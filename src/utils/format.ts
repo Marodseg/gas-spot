@@ -57,8 +57,3 @@ export function formatDuration(minutes: number): string {
   if (hours === 0) return `${rest} min`
   return rest === 0 ? `${hours} h` : `${hours} h ${rest} min`
 }
-
-/** Along a route a station's `distanceKm` is the estimated extra road distance to visit it. */
-export function formatDetour(detourKm: number): string {
-  return detourKm < 0.1 ? 'Junto al trazado' : `≈ ${formatDistance(detourKm)} extra`
-}

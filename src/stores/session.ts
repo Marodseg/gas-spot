@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { DEFAULT_ROUTE_RANGE, type RouteRange } from '../utils/route-stops'
 import type { AppError, LoadStatus, Panel, Place, ProvinceAverage, RouteOption, Station } from '../types/domain'
 
 /** Mobile bottom sheet positions. Ignored by the desktop sidebar. */
@@ -22,6 +23,7 @@ interface SessionState {
   locateError: AppError | null
   routes: RouteOption[]
   routeIndex: number
+  routeRangeKm: RouteRange
   routeStatus: LoadStatus
   routeError: AppError | null
   /** Radius searches done / planned while collecting the stations along the route. */
@@ -47,6 +49,7 @@ interface SessionState {
   setRoutes: (routes: RouteOption[]) => void
   setRouteError: (error: AppError) => void
   selectRoute: (index: number) => void
+  setRouteRange: (km: RouteRange) => void
   setCorridorProgress: (progress: { done: number; total: number } | null, gaps?: number) => void
 }
 
@@ -70,6 +73,7 @@ export const useSession = create<SessionState>((set) => ({
   locateError: null,
   routes: [],
   routeIndex: 0,
+  routeRangeKm: DEFAULT_ROUTE_RANGE,
   routeStatus: 'idle',
   routeError: null,
   corridorProgress: null,
@@ -131,6 +135,7 @@ export const useSession = create<SessionState>((set) => ({
       compareIds: [],
       routes: [],
       routeIndex: 0,
+      routeRangeKm: DEFAULT_ROUTE_RANGE,
       routeStatus: 'idle',
       routeError: null,
       corridorProgress: null,
@@ -145,6 +150,7 @@ export const useSession = create<SessionState>((set) => ({
       status: 'loading', error: null, corridorProgress: null, corridorGaps: 0,
     },
   ),
+  setRouteRange: (routeRangeKm) => set({ routeRangeKm }),
   setCorridorProgress: (corridorProgress, gaps) =>
     set((state) => ({ corridorProgress, corridorGaps: gaps ?? state.corridorGaps })),
 }))

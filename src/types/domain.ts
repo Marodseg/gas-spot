@@ -24,6 +24,7 @@ export interface Station extends Coordinates {
   municipality: string
   province: string
   postalCode: string
+  /** Nearby distance or straight-line distance from the chosen route. */
   distanceKm: number
   schedule: string | null
   saleType: SaleType
@@ -36,7 +37,7 @@ export interface Station extends Coordinates {
   routeKm?: number
 }
 
-export type SortMode = 'recommended' | 'price' | 'distance'
+export type SortMode = 'recommended' | 'price' | 'distance' | 'route_offset'
 export type SearchMode = 'nearby' | 'route'
 
 /** One driving alternative between two places, as returned by Precioil. */

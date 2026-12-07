@@ -1,7 +1,10 @@
-import { Clock, RotateCcw, SlidersHorizontal, Tag } from 'lucide-react'
+import { Clock, RotateCcw, SlidersHorizontal, Tag, Route } from 'lucide-react'
 import { useState } from 'react'
-import { Chip, ChipSelect } from '../../components/ui/Chip'
+import { Chip } from '../../components/ui/Chip'
+import { ChoiceSheet } from '../../components/ui/ChoiceSheet'
 import { usePreferences } from '../../stores/preferences'
+import { useSession } from '../../stores/session'
+import { DEFAULT_ROUTE_RANGE, ROUTE_RANGES, routeRangeLabel } from '../../utils/route-stops'
 import type { SortMode } from '../../types/domain'
 import { stationBrandKey, stationBrandLabel } from '../../utils/station-brand'
 import { formatPriceValue } from '../../utils/format'
@@ -16,9 +19,9 @@ const SORTS: { value: SortMode; label: string }[] = [
 
 // Along a route "distance" orders by kilometre of the trip, and the radius does not apply.
 const ROUTE_SORTS: { value: SortMode; label: string }[] = [
-  { value: 'recommended', label: 'Recomendadas' },
-  { value: 'price', label: 'Más baratas' },
   { value: 'distance', label: 'En orden de ruta' },
+  { value: 'price', label: 'Más baratas' },
+  { value: 'route_offset', label: 'Más pegadas al trazado' },
 ]
 
 interface FilterBarProps {
@@ -28,6 +31,7 @@ interface FilterBarProps {
 }
 
 export function FilterBar({ brands, activeFilters, alongRoute = false }: FilterBarProps) {
+  const routeRange = useSession((state) => state.routeRangeKm)
   const radiusKm = usePreferences((state) => state.radiusKm)
   const sort = usePreferences((state) => state.sort)
   const openNow = usePreferences((state) => state.openNow)
@@ -35,7 +39,7 @@ export function FilterBar({ brands, activeFilters, alongRoute = false }: FilterB
   const maxPrice = usePreferences((state) => state.maxPrice)
   const [moreOpen, setMoreOpen] = useState(false)
   const brandValue = brand ? stationBrandKey(brand) : ''
-  const brandOptions = [{ value: '', label: 'Marca: todas' }, ...[...brands].sort((a, b) => a.localeCompare(b, 'es')).map((name) => ({
+  const brandOptions = [{ value: '', label: 'Todas las marcas' }, ...[...brands].sort((a, b) => a.localeCompare(b, 'es')).map((name) => ({
     value: stationBrandKey(name), label: name,
   }))]
   if (brand && !brandOptions.some((option) => option.value === brandValue)) {
@@ -45,8 +49,20 @@ export function FilterBar({ brands, activeFilters, alongRoute = false }: FilterB
   return (
     <div className="space-y-3">
       <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 md:-mx-5 md:px-5" role="group" aria-label="Filtros">
-        <ChipSelect
-          label="Marca de gasolinera"
+        {alongRoute ? (
+          <ChoiceSheet
+            label="Cercanía a la ruta"
+            title="Distancia al trazado"
+            description="En línea recta. Junto al trazado muestra estaciones a 150 m o menos; no garantiza que puedas entrar sin salir de la carretera."
+            icon={<Route aria-hidden className="size-3.5 shrink-0" />}
+            value={routeRange}
+            options={ROUTE_RANGES.map((value) => ({ value, label: routeRangeLabel(value) }))}
+            highlighted={routeRange === DEFAULT_ROUTE_RANGE}
+            onChange={(value) => useSession.getState().setRouteRange(value)}
+          />
+        ) : null}
+        <ChoiceSheet
+          label="Marca" title="Marca de gasolinera" searchPlaceholder="Buscar marca"
           icon={<Tag aria-hidden className="size-3.5 shrink-0" />}
           value={brandValue}
           highlighted={brandValue !== ''}
@@ -56,14 +72,14 @@ export function FilterBar({ brands, activeFilters, alongRoute = false }: FilterB
             value ? brandOptions.find((option) => option.value === value)?.label ?? value : null,
           )}
         />
-        <ChipSelect
+        <ChoiceSheet
           label="Ordenar"
-          value={sort}
+          value={alongRoute && sort === 'recommended' ? 'distance' : !alongRoute && sort === 'route_offset' ? 'recommended' : sort}
           options={alongRoute ? ROUTE_SORTS : SORTS}
           onChange={(value) => usePreferences.getState().setSort(value)}
         />
         {alongRoute ? null : (
-          <ChipSelect
+          <ChoiceSheet
             label="Distancia máxima"
             value={radiusKm}
             options={RADII}

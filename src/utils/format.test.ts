@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { describeUpdate } from './datetime'
-import { formatDetour, formatDistance, formatDuration, formatPrice, formatPriceDelta, formatPricePerLiter } from './format'
+import { routeProximityLabel } from './route-stops'
+import { formatDistance, formatDuration, formatPrice, formatPriceDelta, formatPricePerLiter } from './format'
 
 describe('formato de precios y distancias', () => {
   it('usa un único formato español en toda la interfaz', () => {
@@ -10,9 +11,9 @@ describe('formato de precios y distancias', () => {
     expect(formatDistance(0.35)).toBe('350 m')
   })
 
-  it('describe el desvío de una gasolinera en ruta', () => {
-    expect(formatDetour(0)).toBe('Junto al trazado')
-    expect(formatDetour(2.1)).toBe('≈ 2,1 km extra')
+  it('describe la cercanía al trazado sin afirmar acceso por carretera', () => {
+    expect(routeProximityLabel(0)).toBe('Junto al trazado')
+    expect(routeProximityLabel(2.1)).toBe('2,1 km del trazado')
   })
 
   it('expresa la duración de una ruta en horas y minutos', () => {

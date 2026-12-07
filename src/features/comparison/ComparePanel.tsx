@@ -2,8 +2,9 @@ import { ChevronLeft, GitCompareArrows, X } from 'lucide-react'
 import { Button } from '../../components/ui/Button'
 import { Price } from '../../components/ui/Price'
 import { StateMessage } from '../../components/ui/StateMessage'
+import { routeProximityLabel } from '../../utils/route-stops'
 import type { RankedStation } from '../../utils/ranking'
-import { formatDetour, formatDistance, formatMoney } from '../../utils/format'
+import { formatDistance, formatMoney } from '../../utils/format'
 
 interface ComparePanelProps {
   items: RankedStation[]
@@ -28,7 +29,7 @@ export function ComparePanel({ items, liters, alongRoute, onClose, onOpen, onRem
         </h2>
       </header>
       <p className="mt-1 text-body-sm text-muted">
-        {alongRoute ? `Coste estimado de repostar ${liters} L y volver a la ruta.`
+        {alongRoute ? `Precio de repostar ${liters} L. No incluye el desvío.`
           : `Coste estimado de repostar ${liters} L, con el desplazamiento extra frente a la más cercana.`}
       </p>
       <ul className="mt-4 space-y-3">
@@ -46,12 +47,12 @@ export function ComparePanel({ items, liters, alongRoute, onClose, onOpen, onRem
                     <Price value={item.price} size="md" />
                     <p className="truncate text-body font-semibold">{item.station.brand}</p>
                     <p className="tabular text-body-sm text-muted">{item.station.routeKm === undefined ? formatDistance(item.station.distanceKm)
-                      : `km ${Math.round(item.station.routeKm)}. ${formatDetour(item.station.distanceKm)}`}
+                      : `km ${Math.round(item.station.routeKm)}. ${routeProximityLabel(item.station.distanceKm)}`}
                     </p>
                   </div>
                   <div className="text-right">
                     <p className="tabular text-title font-semibold">{net === null ? '—' : formatMoney(net)}</p>
-                    {winner ? <p className="text-caption font-semibold text-accent">Menor coste estimado</p> : null}
+                    {winner ? <p className="text-caption font-semibold text-accent">{alongRoute ? 'Menor precio de repostaje' : 'Menor coste estimado'}</p> : null}
                   </div>
                 </div>
               </button>
@@ -69,7 +70,7 @@ export function ComparePanel({ items, liters, alongRoute, onClose, onOpen, onRem
         })}
       </ul>
       {alongRoute && items.length > 0 ? (
-        <p className="mt-3 text-caption text-muted">El desvío es orientativo. Comprueba el acceso con Google Maps antes de salir.</p>
+        <p className="mt-3 text-caption text-muted">La distancia al trazado es en línea recta. Comprueba el desvío en Maps antes de salir.</p>
       ) : null}
       {items.length < 2 ? (
         <StateMessage

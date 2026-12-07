@@ -40,7 +40,7 @@ const route: RouteOption = {
 }
 
 describe('gasolineras en el camino', () => {
-  it('se queda con las del corredor, con su kilómetro y el desvío estimado', async () => {
+  it('se queda con las del corredor, con su kilómetro y la separación del trazado', async () => {
     const progress = vi.fn()
     const result = await searchAlongRoute(route, progress)
     const byId = new Map(result.stations.map((item) => [item.id, item]))
@@ -48,8 +48,8 @@ describe('gasolineras en el camino', () => {
     expect(byId.has(3)).toBe(false)
     expect(byId.get(1)?.distanceKm).toBe(0)
     expect(byId.get(1)?.routeKm).toBeCloseTo(11.1, 0)
-    // 1 km off the road, there and back, with the road factor: about 2.6 km extra.
-    expect(byId.get(2)?.distanceKm).toBeCloseTo(2.6, 0)
+    // The test station is about 1 km from the line. This isn't a road detour.
+    expect(byId.get(2)?.distanceKm).toBeCloseTo(1, 1)
     expect(result.failedStretches).toBe(0)
     expect(progress).toHaveBeenLastCalledWith(expect.objectContaining({ done: expect.any(Number), total: expect.any(Number) }))
   })

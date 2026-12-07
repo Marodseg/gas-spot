@@ -9,7 +9,8 @@ import { useSession } from '../../stores/session'
 import { selectFuel } from '../fuel-selector/select-fuel'
 import type { ProvinceAverage, Station } from '../../types/domain'
 import { describeUpdate, formatDateTime } from '../../utils/datetime'
-import { formatDetour, formatDistance, formatMoney, formatPriceDelta, formatPricePerLiter } from '../../utils/format'
+import { formatDistance, formatMoney, formatPriceDelta, formatPricePerLiter } from '../../utils/format'
+import { routeProximityLabel } from '../../utils/route-stops'
 import { goToStation } from './directions'
 import { openingLabel, openingStatus } from '../../utils/opening-hours'
 import type { RankedStation } from '../../utils/ranking'
@@ -103,7 +104,7 @@ export function StationDetail({
           <span className="tabular font-semibold text-ink">
             {current.routeKm === undefined
               ? formatDistance(current.distanceKm)
-              : `km ${Math.round(current.routeKm)} · ${formatDetour(current.distanceKm)}`}
+              : `km ${Math.round(current.routeKm)} · ${routeProximityLabel(current.distanceKm)}`}
           </span>
           {uniquePlace ? <span>· {uniquePlace}</span> : null}
         </p>
@@ -142,6 +143,9 @@ export function StationDetail({
         </Button>
       </div>
 
+      {alongRoute ? (
+        <p className="mt-2 text-caption text-muted">El acceso y el desvío no están comprobados. Maps puede calcularlos al abrir tu trayecto con la parada.</p>
+      ) : null}
       {priceChanged ? (
         <p role="status" className="mt-4 text-body-sm text-muted">
           El precio de la ficha no coincide con el de la lista. No mostramos el ahorro estimado con el precio anterior.
@@ -153,7 +157,7 @@ export function StationDetail({
             <p className="text-body-sm text-muted">Coste estimado de repostar {liters} L</p>
             <p className="tabular text-title font-semibold">{formatMoney(cost.netCostEur)}</p>
           </div>
-          {cost.netSavingVsBaselineEur !== null && Math.abs(cost.netSavingVsBaselineEur) >= 0.01 ? (
+          {!alongRoute && cost.netSavingVsBaselineEur !== null && Math.abs(cost.netSavingVsBaselineEur) >= 0.01 ? (
             <p className={`mt-1 text-body-sm font-medium ${cost.netSavingVsBaselineEur > 0 ? 'text-cheap' : 'text-muted'}`}>
               {cost.netSavingVsBaselineEur > 0
                 ? `Unos ${formatMoney(cost.netSavingVsBaselineEur)} menos que ${reference}`
@@ -162,7 +166,7 @@ export function StationDetail({
           ) : null}
           <p className="mt-2 text-caption text-subtle">
             {alongRoute
-              ? `Incluye ${formatMoney(cost.travelCostEur ?? 0)} de combustible para el desvío estimado.`
+              ? 'Solo combustible repostado. No incluye el desvío.'
               : `Incluye ${formatMoney(cost.travelCostEur ?? 0)} de desplazamiento extra frente a la más cercana.`}
           </p>
         </section>

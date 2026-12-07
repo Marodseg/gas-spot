@@ -506,3 +506,43 @@
 .cluster-pin:is([data-extreme='min'], [data-extreme='max'], [data-extreme='both']) {
   border-color: var(--extreme-color);
 }
+
+
+.choice-dialog {
+  box-sizing: border-box;
+  width: min(100% - 2rem, 27rem);
+  max-width: none;
+  max-height: min(72dvh, 37rem, var(--choice-available, 100dvh));
+  margin: auto;
+  inset: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--elev-3);
+}
+
+.choice-dialog::backdrop {
+  background: rgb(0 0 0 / 0.38);
+}
+
+.choice-dialog-content {
+  display: flex;
+  flex-direction: column;
+  max-height: min(72dvh, 37rem, var(--choice-available, 100dvh));
+}
+
+@media (max-width: 767px) {
+  .choice-dialog {
+    width: 100%;
+    margin: auto 0 0;
+    bottom: var(--choice-bottom, 0px);
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    border-bottom: 0;
+  }
+
+  .choice-dialog-content {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+}

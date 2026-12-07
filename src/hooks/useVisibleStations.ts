@@ -16,6 +16,7 @@ export interface VisibleStations {
   activeFilters: number
   brands: string[]
   withFuelCount: number
+  withinRouteRangeCount: number
   recommendation: RecommendationCopy | null
   assumptions: CostAssumptions
   /** Clock used for opening hours and freshness, ticking once a minute. */
@@ -24,6 +25,7 @@ export interface VisibleStations {
 
 export function useVisibleStations(): VisibleStations {
   const stations = useSession((state) => state.stations)
+  const routeRange = useSession((state) => state.routeRangeKm)
   const fuelId = usePreferences((state) => state.fuelId)
   const sort = usePreferences((state) => state.sort)
   const openNow = usePreferences((state) => state.openNow)
@@ -52,7 +54,8 @@ export function useVisibleStations(): VisibleStations {
       ...(mode === 'route' ? { distanceBasis: 'route-detour' } : {}),
     }
     const offered = stationsWithFuel(stations, fuel)
-    const filtered = offered.filter((station) => {
+    const withinRange = mode === 'route' ? offered.filter((station) => station.distanceKm <= routeRange) : offered
+    const filtered = withinRange.filter((station) => {
       const price = station.prices[fuel.field]
       if (price === undefined) return false
       if (maxPrice !== null && price > maxPrice) return false
@@ -64,18 +67,18 @@ export function useVisibleStations(): VisibleStations {
       filtered.map((station) => ({
         id: station.id,
         pricePerLiter: station.prices[fuel.field] ?? null,
-        distanceKm: station.distanceKm,
+        distanceKm: mode === 'route' ? 0 : station.distanceKm,
       })),
       assumptions,
     )
     const ranked = rankStations(filtered, {
       fuel,
-      sort,
+      sort: mode === 'route' && sort === 'recommended' ? 'distance' : mode === 'nearby' && sort === 'route_offset' ? 'recommended' : sort,
       openNow: false,
       brand: null,
       maxPrice: null,
       now,
-      costs,
+      costs: mode === 'route' ? { ...costs, bestId: null } : costs,
     })
     return {
       ranked,
@@ -83,12 +86,12 @@ export function useVisibleStations(): VisibleStations {
       activeFilters: Number(openNow) + Number(brand !== null) + Number(maxPrice !== null),
       brands: availableBrands(offered),
       withFuelCount: offered.length,
-      recommendation: describeRecommendation(
+      withinRouteRangeCount: withinRange.length,
+      recommendation: mode === 'route' ? null : describeRecommendation(
         costs,
         ranked.map((item) => item.station),
         fuel.label,
         liters,
-        mode === 'route',
       ),
       assumptions,
       now,
@@ -96,6 +99,7 @@ export function useVisibleStations(): VisibleStations {
   }, [
     stations,
     mode,
+    routeRange,
     availableFuelIds,
     fuelId,
     sort,

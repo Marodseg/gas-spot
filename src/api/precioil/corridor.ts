@@ -2,12 +2,8 @@ import type { RouteOption, Station } from '../../types/domain'
 import { indexLine, samplePoints } from '../../utils/route-geometry'
 import { searchByRadius } from './stations'
 
-/** Stations farther than this from the route are not "on the way". */
-export const CORRIDOR_KM = 3
-/** Road kilometres per straight-line kilometre when leaving and rejoining the route. */
-const ROAD_FACTOR = 1.3
-/** Under this, the station is on the route itself (service area, roadside). */
-const ON_ROUTE_KM = 0.15
+import { MAX_ROUTE_RANGE as CORRIDOR_KM } from '../../utils/route-stops'
+
 const MAX_SAMPLES = 60
 const MIN_STEP_KM = 8
 const CONCURRENCY = 4
@@ -26,8 +22,7 @@ export interface CorridorResult {
 /**
  * Stations along a route, found with radius searches spaced along it (they do
  * not use the account's route points). Each station gets its kilometre on the
- * route and, as `distanceKm`, the estimated extra road distance to visit it,
- * so the existing ranking and savings logic apply unchanged.
+ * route and its straight-line distance from it. Neither gives road access.
  */
 export async function searchAlongRoute(
   route: RouteOption,
@@ -66,8 +61,7 @@ export async function searchAlongRoute(
   for (const station of found.values()) {
     const position = line.locate(station)
     if (position.offRouteKm > CORRIDOR_KM) continue
-    const detourKm = position.offRouteKm < ON_ROUTE_KM ? 0 : 2 * position.offRouteKm * ROAD_FACTOR
-    stations.push({ ...station, distanceKm: Math.round(detourKm * 10) / 10, routeKm: position.routeKm })
+    stations.push({ ...station, distanceKm: position.offRouteKm, routeKm: position.routeKm })
   }
   return { stations, failedStretches: failed }
 }

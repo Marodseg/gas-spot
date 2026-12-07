@@ -10,7 +10,7 @@ import { usePreferences } from '../../stores/preferences'
 import { useSession } from '../../stores/session'
 import { chooseRouteFrom, requestLocation, switchMode } from '../search/choose-place'
 import { RoutePicker } from '../route/RoutePicker'
-import { CORRIDOR_KM } from '../../api/precioil/corridor'
+import { MAX_ROUTE_RANGE as CORRIDOR_KM, ROUTE_RANGES } from '../../utils/route-stops'
 import { FilterBar } from '../stations/FilterBar'
 import { StationCard, StationCardSkeleton } from '../stations/StationCard'
 import { StationDetail } from '../stations/StationDetail'
@@ -68,7 +68,7 @@ export function ResultsSummary({ visible }: { visible: VisibleStations }) {
 
   // Without a place (or a route) or with a failed load the body already explains the state.
   if (!origin || status === 'error' || (alongRoute && !route)) return null
-  const counted = `${count} ${count === 1 ? 'gasolinera' : 'gasolineras'}${alongRoute ? ' en el camino' : ''}`
+  const counted = `${count} ${count === 1 ? 'gasolinera' : 'gasolineras'}${alongRoute ? ' cerca de la ruta' : ''}`
   return (
     <div className="flex items-end justify-between gap-3" aria-live="polite">
       <div className="min-w-0 flex-1">
@@ -198,6 +198,8 @@ function Browse({ visible }: { visible: VisibleStations }) {
   const routeError = useSession((state) => state.routeError)
   const routeCount = useSession((state) => state.routes.length)
   const corridorGaps = useSession((state) => state.corridorGaps)
+  const routeRangeKm = useSession((state) => state.routeRangeKm)
+  const nextRouteRange = ROUTE_RANGES.find((range) => range > routeRangeKm)
   const alongRoute = mode === 'route'
 
   if (alongRoute && (!origin || !routeTo)) {
@@ -389,7 +391,18 @@ function Browse({ visible }: { visible: VisibleStations }) {
         </StateMessage>
       ) : null}
 
-      {!loading && visible.withFuelCount > 0 && visible.ranked.length === 0 ? (
+      {alongRoute && !loading && visible.withFuelCount > 0 && visible.withinRouteRangeCount === 0 && nextRouteRange ? (
+        <StateMessage
+          icon={Route}
+          title="No hay paradas tan cerca del trazado"
+          description="Puedes ampliar la búsqueda. Que una gasolinera esté cerca en el mapa no garantiza una salida directa."
+        >
+          <Button variant="secondary" onClick={() => useSession.getState().setRouteRange(nextRouteRange)}>
+            Ver hasta {nextRouteRange} km del trazado
+          </Button>
+        </StateMessage>
+      ) : null}
+      {!loading && visible.withinRouteRangeCount > 0 && visible.ranked.length === 0 ? (
         <StateMessage icon={SearchX} title="Ningún resultado con estos filtros" description="Quita algún filtro para ver más gasolineras.">
           <Button variant="secondary" onClick={() => usePreferences.getState().clearFilters()}>
             Quitar filtros
@@ -400,7 +413,7 @@ function Browse({ visible }: { visible: VisibleStations }) {
       {visible.ranked.length > 0 && !loading && (alongRoute || visible.recommendation?.estimate) ? (
         <p className="px-1 text-caption text-muted">
           {alongRoute
-            ? `Ahorro estimado con ${visible.assumptions.liters} L. Comprueba el desvío y el acceso al abrir el trayecto.`
+            ? 'La distancia al trazado es en línea recta. No mide el desvío: comprueba la salida en Maps.'
             : `Ahorro estimado con ${visible.assumptions.liters} L. Puedes cambiar la cantidad en Ajustes.`}
         </p>
       ) : null}

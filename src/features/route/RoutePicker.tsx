@@ -1,35 +1,44 @@
+import { Route } from 'lucide-react'
+import { ChoiceSheet } from '../../components/ui/ChoiceSheet'
 import { useSession } from '../../stores/session'
 import { formatDistance, formatDuration } from '../../utils/format'
 
-/** Driving alternatives. Hidden when there is only one. */
 export function RoutePicker() {
   const routes = useSession((state) => state.routes)
   const routeIndex = useSession((state) => state.routeIndex)
-  if (routes.length < 2) return null
+  const current = routes[routeIndex]
+  if (!current) return null
+
+  const fastest = Math.min(...routes.map((route) => route.durationMinutes))
+  const summary = current.viaRoads.length
+    ? `Por ${current.viaRoads.slice(0, 2).join(' y ')}`
+    : `Ruta ${String.fromCharCode(65 + routeIndex)}`
+  if (routes.length === 1) {
+    return (
+      <p className="flex items-center gap-2 rounded-md border border-line bg-raised px-3 py-2 text-body-sm">
+        <Route aria-hidden className="size-4 shrink-0 text-accent" />
+        <span className="min-w-0 flex-1 truncate font-semibold">{summary}</span>
+        <span className="shrink-0 text-muted">{formatDuration(current.durationMinutes)}</span>
+      </p>
+    )
+  }
   return (
-    <div role="radiogroup" aria-label="Ruta" className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 md:-mx-5 md:px-5">
-      {routes.map((route, index) => {
-        const checked = index === routeIndex
-        return (
-          <button
-            key={route.id}
-            type="button"
-            role="radio"
-            aria-checked={checked}
-            className={`min-w-36 shrink-0 rounded-md border px-3 py-2 text-left transition-colors duration-150 ${
-              checked ? 'border-accent bg-accent-soft' : 'border-line-strong bg-surface hover:bg-raised'
-            }`}
-            onClick={() => useSession.getState().selectRoute(index)}
-          >
-            <span className="tabular block text-body-sm font-semibold">
-              {formatDuration(route.durationMinutes)} · {formatDistance(route.distanceKm)}
-            </span>
-            <span className="block max-w-48 truncate text-caption text-muted">
-              {route.viaRoads.length > 0 ? `Por ${route.viaRoads.join(', ')}` : 'Ruta alternativa'}
-            </span>
-          </button>
-        )
+    <ChoiceSheet
+      label="Cambiar ruta"
+      title="Rutas disponibles"
+      summary={`${summary}, ${formatDuration(current.durationMinutes)}`}
+      description="Elige la carretera que vas a seguir. Las paradas se buscan en esa ruta."
+      icon={<Route aria-hidden className="size-4 shrink-0 text-accent" />}
+      value={routeIndex}
+      options={routes.map((route, index) => {
+        const letter = String.fromCharCode(65 + index)
+        const roads = route.viaRoads.length ? ` por ${route.viaRoads.join(', ')}` : ''
+        const extra = Math.round(route.durationMinutes - fastest)
+        const difference = extra > 0 ? ` (${formatDuration(extra)} más)` : ' (entre las más rápidas)'
+        return { value: index, label: `Ruta ${letter}${roads}, ${formatDistance(route.distanceKm)} en ${formatDuration(route.durationMinutes)}${difference}` }
       })}
-    </div>
+      onChange={(index) => useSession.getState().selectRoute(index)}
+      className="max-w-full"
+    />
   )
 }
