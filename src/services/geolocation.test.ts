@@ -67,3 +67,21 @@ describe('ubicación del copiloto', () => {
     await expect(locateOnRoad(signal)).resolves.toEqual({ kind: 'unavailable' })
   })
 })
+
+it('recupera un fallo transitorio del GPS de carretera sin usar posiciones guardadas', async () => {
+  const request = mockGeo()
+    .mockImplementationOnce((_success, failure) => failure?.({ code: 2 } as GeolocationPositionError))
+    .mockImplementationOnce((success) => success({ ...pos, timestamp: Date.now() }))
+  await expect(locateOnRoad(new AbortController().signal)).resolves.toMatchObject({ kind: 'fix' })
+  expect(request).toHaveBeenCalledTimes(2)
+  expect(request.mock.calls.every((call) => call[2]?.maximumAge === 0)).toBe(true)
+})
+
+it('diferencia una espera agotada de un permiso denegado en carretera', async () => {
+  const request = mockGeo().mockImplementation((_success, failure) => failure?.({ code: 3 } as GeolocationPositionError))
+  await expect(locateOnRoad(new AbortController().signal)).resolves.toEqual({ kind: 'timeout' })
+  expect(request).toHaveBeenCalledTimes(2)
+  request.mockClear().mockImplementation((_success, failure) => failure?.({ code: 1 } as GeolocationPositionError))
+  await expect(locateOnRoad(new AbortController().signal)).resolves.toEqual({ kind: 'denied' })
+  expect(request).toHaveBeenCalledOnce()
+})

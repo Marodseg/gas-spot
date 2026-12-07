@@ -12,7 +12,7 @@ import { formatRoadDetour } from '../../utils/route-stops'
 
 type Fix = { routeKm: number; afterKm: number; expiresAt: number }
 type Reading =
-  | { kind: 'idle' | 'loading' | 'ambiguous' | 'off-route' | 'denied' | 'imprecise' | 'unavailable' | 'expired' }
+  | { kind: 'idle' | 'loading' | 'ambiguous' | 'off-route' | 'denied' | 'imprecise' | 'unavailable' | 'timeout' | 'expired' }
   | { kind: 'confirm' | 'ready'; fix: Fix }
 
 const errors = {
@@ -20,7 +20,8 @@ const errors = {
   'off-route': 'No te encontramos cerca de la ruta elegida. Comprueba que has seleccionado la carretera por la que vas.',
   denied: 'El navegador no tiene permiso de ubicación. Actívalo para buscar desde aquí, o sigue usando el listado de abajo.',
   imprecise: 'La ubicación no es suficientemente precisa para distinguir la carretera. Prueba de nuevo en un punto más despejado.',
-  unavailable: 'No hemos podido obtener una ubicación reciente. Puedes reintentar o seguir usando el listado de abajo.',
+  unavailable: 'El navegador no ha podido obtener tu ubicación. Revisa que la localización esté activada. Puedes seguir viendo el listado de la ruta.',
+  timeout: 'La ubicación está tardando demasiado. Si estás en interior, prueba desde un sitio más despejado o sigue usando el listado.',
   expired: 'Tu ubicación ya no es reciente. Actualízala para ver las próximas paradas.',
 }
 
@@ -74,9 +75,9 @@ function RoadPanel({ routes, index, items, hidden }: {
       controller.abort()
       if (pending.current === controller) {
         pending.current = null
-        setReading({ kind: 'unavailable' })
+        setReading({ kind: 'timeout' })
       }
-    }, 12_000)
+    }, 22_000)
     try {
       const result = await locateOnRoad(controller.signal)
       if (controller.signal.aborted || useSession.getState().routes[useSession.getState().routeIndex] !== route) return

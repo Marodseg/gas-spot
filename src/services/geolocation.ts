@@ -3,6 +3,7 @@ import { isPlausibleCoordinate } from '../utils/distance'
 import { appError } from '../utils/messages'
 
 const PERMISSION_DENIED = 1
+const POSITION_UNAVAILABLE = 2
 const TIMED_OUT = 3
 const MAX_ACCURACY_METRES = 3000
 
@@ -48,9 +49,9 @@ function position(geo: Geolocation, options: PositionOptions, signal?: AbortSign
       reject(signal.reason)
       return
     }
-    const cancel = () => reject(signal?.reason)
-    signal?.addEventListener('abort', cancel, { once: true })
     const cleanup = () => signal?.removeEventListener('abort', cancel)
+    const cancel = () => { cleanup(); reject(signal?.reason) }
+    signal?.addEventListener('abort', cancel, { once: true })
     try {
       geo.getCurrentPosition(
         (result) => { cleanup(); resolve(result) },
@@ -66,21 +67,26 @@ function position(geo: Geolocation, options: PositionOptions, signal?: AbortSign
 
 export const MAX_ROAD_ACCURACY_METRES = 100
 
-/** One fresh fix, not an origin, reverse geocoder or background watch. */
+/** One fresh fix, retrying once after a transient browser error. No background watch. */
 export async function locateOnRoad(signal: AbortSignal) {
   const geo = typeof navigator === 'undefined' ? undefined : navigator.geolocation
   if (!geo) return { kind: 'unavailable' } as const
-  try {
-    const fix = await position(geo, { enableHighAccuracy: true, timeout: 8_000, maximumAge: 0 }, signal)
-    const { latitude, longitude, accuracy } = fix.coords
-    if (!isPlausibleCoordinate(latitude, longitude) || !Number.isFinite(accuracy) || accuracy < 0 ||
-      !Number.isFinite(fix.timestamp) || Math.abs(Date.now() - fix.timestamp) > 15_000) {
-      return { kind: 'unavailable' } as const
+  for (const timeout of [7_000, 10_000]) {
+    try {
+      const fix = await position(geo, { enableHighAccuracy: true, timeout, maximumAge: 0 }, signal)
+      const { latitude, longitude, accuracy } = fix.coords
+      if (!isPlausibleCoordinate(latitude, longitude) || !Number.isFinite(accuracy) || accuracy < 0 ||
+        !Number.isFinite(fix.timestamp) || Math.abs(Date.now() - fix.timestamp) > 15_000) {
+        return { kind: 'unavailable' } as const
+      }
+      if (accuracy > MAX_ROAD_ACCURACY_METRES) return { kind: 'imprecise' } as const
+      return { kind: 'fix', point: { latitude, longitude }, accuracy, timestamp: fix.timestamp } as const
+    } catch (error) {
+      const code = error && typeof error === 'object' && 'code' in error ? error.code : null
+      if (code === PERMISSION_DENIED) return { kind: 'denied' } as const
+      if (!signal.aborted && timeout === 7_000 && (code === TIMED_OUT || code === POSITION_UNAVAILABLE)) continue
+      return { kind: code === TIMED_OUT ? 'timeout' : 'unavailable' } as const
     }
-    if (accuracy > MAX_ROAD_ACCURACY_METRES) return { kind: 'imprecise' } as const
-    return { kind: 'fix', point: { latitude, longitude }, accuracy, timestamp: fix.timestamp } as const
-  } catch (error) {
-    const code = error && typeof error === 'object' && 'code' in error ? error.code : null
-    return { kind: code === PERMISSION_DENIED ? 'denied' : 'unavailable' } as const
   }
+  return { kind: 'unavailable' } as const
 }

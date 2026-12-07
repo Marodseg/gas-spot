@@ -81,10 +81,12 @@ export const StationCard = memo(function StationCard({ item, selected, bestReaso
         type="button"
         aria-label={station.routeKm === undefined ? `Cómo llegar a ${station.brand}` : `Ver desvío a ${station.brand} en Maps`}
         title={station.routeKm === undefined ? 'Cómo llegar' : 'Ver desvío en Maps'}
-        className="absolute right-3 bottom-3 grid size-11 place-items-center rounded-full bg-accent-soft text-accent transition-colors hover:bg-accent hover:text-accent-contrast"
+        className="group absolute right-3 bottom-3 grid size-11 place-items-center rounded-full"
         onClick={() => goToStation(station, 'card')}
       >
-        <Navigation aria-hidden className="size-4.5" />
+        <span className="grid size-7 place-items-center rounded-full bg-accent-soft text-accent transition-colors group-hover:bg-accent group-hover:text-accent-contrast group-focus-visible:bg-accent group-focus-visible:text-accent-contrast">
+          <Navigation aria-hidden className="size-4" />
+        </span>
       </button>
     </article>
   )
