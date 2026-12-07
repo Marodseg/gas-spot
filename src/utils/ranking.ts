@@ -6,7 +6,7 @@ import type { OpenStatus } from './opening-hours'
 import { openingStatus } from './opening-hours'
 import type { PriceBand } from './price-scale'
 import { priceScale } from './price-scale'
-import { fold } from './text'
+import { stationBrandKey, stationBrandLabel } from './station-brand'
 
 export interface RankedStation {
   station: Station
@@ -17,6 +17,7 @@ export interface RankedStation {
   openStatus: OpenStatus
   isBest: boolean
   isCheapest: boolean
+  priceExtreme?: 'min' | 'max'
   isNearest: boolean
 }
 
@@ -37,9 +38,9 @@ export function stationsWithFuel(stations: readonly Station[], fuel: FuelDefinit
 export function availableBrands(stations: readonly Station[]): string[] {
   const counts = new Map<string, { label: string; count: number }>()
   for (const station of stations) {
-    const label = station.brand.trim()
+    const label = stationBrandLabel(station.brand)
     if (!label) continue
-    const key = fold(label)
+    const key = stationBrandKey(label)
     const current = counts.get(key)
     counts.set(key, { label: current?.label ?? label, count: (current?.count ?? 0) + 1 })
   }
@@ -50,7 +51,10 @@ export function availableBrands(stations: readonly Station[]): string[] {
 
 export function rankStations(stations: readonly Station[], options: RankOptions): RankedStation[] {
   const filtered = stations.filter((station) => matches(station, options))
-  const scale = priceScale(filtered.map((station) => station.prices[options.fuel.field] ?? 0))
+  const prices = filtered.map((station) => station.prices[options.fuel.field] ?? 0)
+  const scale = priceScale(prices)
+  const min = prices.reduce((value, price) => Math.min(value, price), Number.POSITIVE_INFINITY)
+  const max = prices.reduce((value, price) => Math.max(value, price), Number.NEGATIVE_INFINITY)
   const costs = costById(options.costs)
   const ranked = filtered.map((station) => {
     const price = station.prices[options.fuel.field] ?? 0
@@ -64,6 +68,7 @@ export function rankStations(stations: readonly Station[], options: RankOptions)
       openStatus: openingStatus(station.schedule, options.now),
       isBest: station.id === options.costs.bestId,
       isCheapest: station.id === options.costs.cheapestId,
+      priceExtreme: min < max ? price === min ? 'min' as const : price === max ? 'max' as const : undefined : undefined,
       isNearest: station.id === options.costs.baselineId,
     }
   })
@@ -75,7 +80,7 @@ function matches(station: Station, options: RankOptions): boolean {
   const price = station.prices[options.fuel.field]
   if (price === undefined) return false
   if (options.maxPrice !== null && price > options.maxPrice) return false
-  if (options.brand && fold(station.brand) !== fold(options.brand)) return false
+  if (options.brand && stationBrandKey(station.brand) !== stationBrandKey(options.brand)) return false
   if (options.openNow && openingStatus(station.schedule, options.now) !== 'open') return false
   return true
 }

@@ -458,3 +458,51 @@
     font-size: 1rem;
   }
 }
+
+
+/* Absolute price extrema are words, not just another shade of the relative scale. */
+.price-pin,
+.cluster-pin {
+  position: relative;
+}
+
+.pin-extreme {
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  z-index: 1;
+  width: max-content;
+  max-width: 10rem;
+  transform: translate(-50%, 2px);
+  border: 1px solid var(--extreme-color);
+  border-radius: 999px;
+  padding: 1px 5px;
+  background: var(--extreme-bg);
+  color: var(--extreme-color);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: var(--elev-1);
+}
+
+[data-extreme='min'] {
+  --extreme-color: var(--cheap);
+  --extreme-bg: var(--cheap-soft);
+}
+
+[data-extreme='max'] {
+  --extreme-color: var(--high);
+  --extreme-bg: var(--high-soft);
+}
+
+[data-extreme='both'] {
+  --extreme-color: var(--accent);
+  --extreme-bg: var(--surface);
+}
+
+.price-pin:is([data-extreme='min'], [data-extreme='max']):not([data-selected='true']) .price-pin__label,
+.cluster-pin:is([data-extreme='min'], [data-extreme='max'], [data-extreme='both']) {
+  border-color: var(--extreme-color);
+}

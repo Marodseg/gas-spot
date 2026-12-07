@@ -4,7 +4,7 @@ import { haversineKm } from './distance'
 import { buildDailySeries } from './history-series'
 import { openingStatus } from './opening-hours'
 import { priceScale } from './price-scale'
-import { rankStations } from './ranking'
+import { availableBrands, rankStations } from './ranking'
 import { describeRecommendation } from './recommendation'
 import { calculateBestStation } from './best-station'
 import { findFuel } from '../config/fuels'
@@ -81,6 +81,15 @@ describe('filtros y orden', () => {
       costs,
     })
     expect(ranked.map((item) => item.station.id)).toEqual([2, 1])
+  })
+
+  it('distingue extremos por litro en los resultados, con empates y filtros', () => {
+    const more = [...stations, makeStation(3, 'Moeve', 1.7, 3), makeStation(4, 'Repsol', 1.7, 2)]
+    const options = { fuel, sort: 'price' as const, openNow: false, brand: null, maxPrice: null, now: new Date(), costs }
+    expect(rankStations(more, options).map((item) => item.priceExtreme)).toEqual(['min', 'max', 'max', 'max'])
+    expect(availableBrands(more)).toEqual(['Moeve / Cepsa', 'Repsol'])
+    expect(rankStations(more, { ...options, brand: 'Moeve / Cepsa' }).map((item) => item.station.brand)).toEqual(['Cepsa', 'Moeve'])
+    expect(rankStations(more, { ...options, brand: 'Repsol' }).every((item) => !item.priceExtreme)).toBe(true)
   })
 
   it('filtra por marca y por precio máximo', () => {

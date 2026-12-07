@@ -6,7 +6,7 @@ import { calculateBestStation, type CostAssumptions } from '../utils/best-statio
 import { openingStatus } from '../utils/opening-hours'
 import { availableBrands, rankStations, stationsWithFuel, type RankedStation } from '../utils/ranking'
 import { describeRecommendation, type RecommendationCopy } from '../utils/recommendation'
-import { fold } from '../utils/text'
+import { stationBrandKey } from '../utils/station-brand'
 
 export interface VisibleStations {
   ranked: RankedStation[]
@@ -56,7 +56,7 @@ export function useVisibleStations(): VisibleStations {
       const price = station.prices[fuel.field]
       if (price === undefined) return false
       if (maxPrice !== null && price > maxPrice) return false
-      if (brand && fold(station.brand) !== fold(brand)) return false
+      if (brand && stationBrandKey(station.brand) !== stationBrandKey(brand)) return false
       if (openNow && openingStatus(station.schedule, now) !== 'open') return false
       return true
     })

@@ -32,6 +32,7 @@ interface ChipSelectProps<T extends string | number> {
   /** Highlight when the value differs from the default. */
   highlighted?: boolean
   icon?: ReactNode
+  className?: string
 }
 
 /**
@@ -45,13 +46,14 @@ export function ChipSelect<T extends string | number>({
   onChange,
   highlighted = false,
   icon,
+  className = '',
 }: ChipSelectProps<T>) {
   const current = options.find((option) => option.value === value)
   return (
-    <span className={`${base} ${highlighted ? active : idle} focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent`}>
+    <span className={`${base} ${highlighted ? active : idle} focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent ${className}`}>
       {icon}
-      {current?.label ?? label}
-      <ChevronDown aria-hidden className="-mr-1 size-3.5 opacity-60" />
+      <span className="min-w-0 truncate">{current?.label ?? label}</span>
+      <ChevronDown aria-hidden className="-mr-1 size-3.5 shrink-0 opacity-60" />
       <select
         aria-label={label}
         className="absolute inset-0 cursor-pointer appearance-none opacity-0"

@@ -21,6 +21,18 @@ describe('marcadores del mapa', () => {
     expect(markerLabel(item)).toBe('Repsol, 1,429 €, Barato en la zona, recomendada, cerrada ahora')
   })
 
+  it('separa la recomendación de los extremos de precio por litro', () => {
+    expect(markerHtml({ ...item, priceExtreme: 'max' }, false)).toContain('Más cara')
+    expect(markerLabel({ ...item, priceExtreme: 'min' })).toContain('Más barata por litro de los resultados')
+    expect(markerHtml(item, false)).not.toContain('Más barata')
+  })
+
+  it('muestra ambos extremos aunque estén en un grupo', () => {
+    const extremes = { hasMin: true, hasMax: true, maxPrice: '1,899 €' }
+    expect(clusterHtml('1,399 €', 4, extremes)).toContain('1,399 € / 1,899 €')
+    expect(clusterLabel('1,399 €', 4, extremes)).toContain('incluye la más cara por litro, 1,899 €')
+  })
+
   it('resume un grupo con su precio más barato', () => {
     expect(clusterHtml('1,399 €', 4)).toContain('1,399 €')
     expect(clusterLabel('1,399 €', 4)).toBe('4 gasolineras, desde 1,399 €. Acercar')

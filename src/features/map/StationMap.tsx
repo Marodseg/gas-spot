@@ -254,20 +254,17 @@ export function StationMap({
     if (lastFlyRef.current === key) return
     const first = lastFlyRef.current === ''
     lastFlyRef.current = key
-    const shift = (live.current.insets.bottom - live.current.insets.top) / 2
-    if (first || prefersReducedMotion()) {
-      // Opening the app: no animation to watch, so place the camera directly.
+    if (!origin) {
       map.jumpTo({ center: [center.longitude, center.latitude], zoom })
-      map.panBy([0, shift], { duration: 0 })
+      map.panBy([0, (live.current.insets.bottom - live.current.insets.top) / 2], { duration: 0 })
       return
     }
-    map.flyTo({
-      center: [center.longitude, center.latitude],
-      zoom,
-      offset: visibleOffset(live.current.insets),
-      duration: prefersReducedMotion() ? 0 : 500,
-      essential: true,
-    })
+    const { lngRadius, latRadius } = radiusDegrees(origin.latitude, radiusKm)
+    map.fitBounds(
+      [[center.longitude - lngRadius, center.latitude - latRadius],
+        [center.longitude + lngRadius, center.latitude + latRadius]],
+      { padding: mapPadding(map, live.current.insets), duration: first || prefersReducedMotion() ? 0 : 500 },
+    )
   }, [origin, radiusKm, insetsReady, mode, visible])
 
   // Origin dot and search radius.
@@ -329,9 +326,6 @@ export function StationMap({
     const { clientWidth: width, clientHeight: height } = map.getContainer()
     if (width <= 0 || height <= 0) return
     const { top, bottom } = live.current.insets
-    // On small/rotated screens protect an actual visible map area rather than fitting into negative space.
-    const verticalScale = Math.min(1, Math.max(0, height - 90) / (top + bottom + 64))
-    const side = Math.min(40, Math.max(0, (width - 80) / 2))
     lastFittedRoute.current = route
     let [west, south, east, north] = [180, 90, -180, -90]
     for (const [lng, lat] of route.line) {
@@ -346,7 +340,7 @@ export function StationMap({
         [east, north],
       ],
       {
-        padding: { top: (top + 32) * verticalScale, bottom: (bottom + 32) * verticalScale, left: side, right: side },
+        padding: mapPadding(map, { top, bottom }),
         duration: prefersReducedMotion() ? 0 : 600,
       },
     )
@@ -381,7 +375,7 @@ export function StationMap({
 
 /** What a pin shows; a list re-ranked with the same signature needs no redraw. */
 function stationSignature(stations: readonly RankedStation[]): string {
-  return stations.map((item) => `${item.station.id}:${item.price}:${item.band}:${item.isBest}:${item.openStatus}`).join('|')
+  return stations.map((item) => `${item.station.id}:${item.price}:${item.band}:${item.isBest}:${item.openStatus}:${item.priceExtreme ?? ''}`).join('|')
 }
 
 function addLayers(map: MapLibreMap, current: Live) {
@@ -437,7 +431,12 @@ function addLayers(map: MapLibreMap, current: Live) {
       clusterRadius: 44,
       clusterMaxZoom: CLUSTER_MAX_ZOOM,
       // Each cluster carries its cheapest price, so a zoomed-out map still answers "where is it cheap".
-      clusterProperties: { minPrice: ['min', ['get', 'price']] },
+      clusterProperties: {
+        minPrice: ['min', ['get', 'price']],
+        maxPrice: ['max', ['get', 'price']],
+        hasMin: ['max', ['get', 'hasMin']],
+        hasMax: ['max', ['get', 'hasMax']],
+      },
     })
     // Invisible layer: querySourceFeatures only returns features of sources that are drawn.
     map.addLayer({ id: `${STATIONS}-anchor`, type: 'circle', source: STATIONS, paint: { 'circle-radius': 1, 'circle-opacity': 0 } })
@@ -453,7 +452,12 @@ function setStationData(map: MapLibreMap, stations: readonly RankedStation[]): b
     features: stations.map((item) => ({
       type: 'Feature',
       geometry: { type: 'Point', coordinates: [item.station.longitude, item.station.latitude] },
-      properties: { id: item.station.id, price: item.price },
+      properties: {
+        id: item.station.id,
+        price: item.price,
+        hasMin: Number(item.priceExtreme === 'min'),
+        hasMax: Number(item.priceExtreme === 'max'),
+      },
     })),
   })
   return true
@@ -480,8 +484,15 @@ function syncMarkers(map: MapLibreMap, markers: Map<string, MarkerEntry>, curren
       const count = numberOf(props.point_count) ?? 0
       const cheapest = minPrice === null ? null : formatPrice(minPrice)
       key = `c-${clusterId}`
-      html = clusterHtml(cheapest, count)
-      label = clusterLabel(cheapest, count)
+      const maxPrice = numberOf(props.maxPrice)
+      const extremes = {
+        hasMin: numberOf(props.hasMin) === 1,
+        hasMax: numberOf(props.hasMax) === 1,
+        maxPrice: maxPrice === null ? null : formatPrice(maxPrice),
+      }
+      html = clusterHtml(cheapest, count, extremes)
+      label = clusterLabel(cheapest, count, extremes)
+      if (extremes.hasMin || extremes.hasMax) zIndex = '3'
     } else {
       const id = numberOf(props.id)
       const item = id === null ? undefined : current.byId.get(id)
@@ -490,7 +501,7 @@ function syncMarkers(map: MapLibreMap, markers: Map<string, MarkerEntry>, curren
       key = `s-${id}`
       html = markerHtml(item, selected)
       label = markerLabel(item)
-      zIndex = selected ? '3' : item.isBest ? '2' : '1'
+      zIndex = selected ? '4' : item.priceExtreme ? '3' : item.isBest ? '2' : '1'
     }
     if (seen.has(key)) continue
     seen.add(key)
@@ -582,11 +593,25 @@ function radiusZoom(radiusKm: number): number {
   return zoomForRadius(radiusKm) - 1
 }
 
+/** Leave a readable margin for prices on the part of the map not covered by the sheet. */
+function mapPadding(map: MapLibreMap, { top, bottom }: MapInsets) {
+  const { clientWidth: width, clientHeight: height } = map.getContainer()
+  const scale = Math.min(1, Math.max(0, height - 90) / (top + bottom + 64))
+  const side = Math.min(52, Math.max(0, (width - 80) / 2))
+  return { top: (top + 32) * scale, bottom: (bottom + 32) * scale, left: side, right: side }
+}
+
+function radiusDegrees(latitude: number, radiusKm: number) {
+  return {
+    latRadius: radiusKm / 110.574,
+    lngRadius: radiusKm / (111.32 * Math.cos((latitude * Math.PI) / 180)),
+  }
+}
+
 function radiusData(origin: Place | null, radiusKm: number): FeatureCollection<Polygon> {
   if (!origin) return { type: 'FeatureCollection', features: [] }
   const steps = 72
-  const latRadius = radiusKm / 110.574
-  const lngRadius = radiusKm / (111.32 * Math.cos((origin.latitude * Math.PI) / 180))
+  const { latRadius, lngRadius } = radiusDegrees(origin.latitude, radiusKm)
   const ring: [number, number][] = []
   for (let index = 0; index <= steps; index += 1) {
     const angle = (index / steps) * Math.PI * 2
