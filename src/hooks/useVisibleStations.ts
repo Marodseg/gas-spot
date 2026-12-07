@@ -47,15 +47,17 @@ export function useVisibleStations(): VisibleStations {
 
   return useMemo(() => {
     const fuel = findFuel(fuelId)
-    // Along a route the detour already counts leaving and rejoining it; doubling it again would be wrong.
-    const assumptions = { liters, consumptionLitersPer100Km, roundTrip: mode === 'route' ? false : roundTrip }
+    const assumptions: CostAssumptions = {
+      liters, consumptionLitersPer100Km, roundTrip,
+      ...(mode === 'route' ? { distanceBasis: 'route-detour' } : {}),
+    }
     const offered = stationsWithFuel(stations, fuel)
     const filtered = offered.filter((station) => {
       const price = station.prices[fuel.field]
       if (price === undefined) return false
       if (maxPrice !== null && price > maxPrice) return false
       if (brand && fold(station.brand) !== fold(brand)) return false
-      if (openNow && openingStatus(station.schedule, now) === 'closed') return false
+      if (openNow && openingStatus(station.schedule, now) !== 'open') return false
       return true
     })
     const costs = calculateBestStation(

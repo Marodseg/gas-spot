@@ -45,7 +45,7 @@ export function useNearbyStations(): void {
   }, [origin, radiusKm, retryToken, mode])
 
   useEffect(() => {
-    const province = dominantProvince(stations)
+    const province = mode === 'nearby' ? dominantProvince(stations) : null
     if (!province) {
       useSession.getState().setProvinceAverage(null, null)
       return undefined
@@ -59,7 +59,7 @@ export function useNearbyStations(): void {
         if (!controller.signal.aborted) useSession.getState().setProvinceAverage(province, null)
       })
     return () => controller.abort()
-  }, [stations, fuelId])
+  }, [stations, fuelId, mode])
 }
 
 function dominantProvince(stations: readonly { province: string }[]): string | null {

@@ -52,13 +52,13 @@ export function FilterBar({ brands, activeFilters, alongRoute = false }: FilterB
             onChange={(value) => usePreferences.getState().setRadiusKm(value)}
           />
         )}
-        <Chip active={openNow} onClick={() => usePreferences.getState().setOpenNow(!openNow)}>
+        <Chip active={openNow} aria-label="Abiertas ahora" onClick={() => usePreferences.getState().setOpenNow(!openNow)}>
           <Clock aria-hidden className="size-3.5" />
           Abiertas
         </Chip>
         <Chip active={extraFilters > 0 || moreOpen} aria-pressed={undefined} aria-expanded={moreOpen} onClick={() => setMoreOpen((value) => !value)}>
           <SlidersHorizontal aria-hidden className="size-3.5" />
-          {extraFilters > 0 ? `Filtros · ${extraFilters}` : 'Más filtros'}
+          {extraFilters > 0 ? `Filtros (${extraFilters})` : 'Filtros'}
         </Chip>
         {activeFilters > 0 ? (
           <Chip onClick={() => usePreferences.getState().clearFilters()} aria-label="Quitar filtros" className="text-muted">

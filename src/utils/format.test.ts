@@ -11,8 +11,8 @@ describe('formato de precios y distancias', () => {
   })
 
   it('describe el desvío de una gasolinera en ruta', () => {
-    expect(formatDetour(0)).toBe('En la ruta')
-    expect(formatDetour(2.1)).toBe('+2,1 km de desvío')
+    expect(formatDetour(0)).toBe('Junto al trazado')
+    expect(formatDetour(2.1)).toBe('≈ 2,1 km extra')
   })
 
   it('expresa la duración de una ruta en horas y minutos', () => {

@@ -17,19 +17,21 @@ export function ModeSwitch() {
         const Icon = option.icon
         const checked = mode === option.id
         return (
-          <button
-            key={option.id}
-            type="button"
-            role="radio"
-            aria-checked={checked}
-            className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-full text-body-sm font-semibold transition-colors duration-150 ${
-              checked ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink'
-            }`}
-            onClick={() => switchMode(option.id)}
-          >
-            <Icon aria-hidden className="size-4" />
-            {option.label}
-          </button>
+          <label key={option.id} className="relative min-w-0 cursor-pointer">
+            <input
+              type="radio"
+              name="search-mode"
+              className="peer sr-only"
+              checked={checked}
+              onChange={() => switchMode(option.id)}
+            />
+            <span className={`flex min-h-11 items-center justify-center gap-1.5 rounded-full text-body-sm font-semibold
+              transition-colors duration-150 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2
+              ${checked ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink'}`}>
+              <Icon aria-hidden className="size-4" />
+              {option.label}
+            </span>
+          </label>
         )
       })}
     </div>

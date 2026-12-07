@@ -70,7 +70,8 @@ export function StationDetail({
   const updatedExact = current.updatedAt ? formatDateTime(current.updatedAt) : null
   const showName = current.name.localeCompare(current.brand, 'es', { sensitivity: 'base' }) !== 0
   const delta = average && selectedPrice !== undefined ? selectedPrice - average.price : null
-  const cost = item?.cost ?? null
+  const priceChanged = !!item && selectedPrice !== item.price
+  const cost = priceChanged ? null : (item?.cost ?? null)
   const place = [current.locality || current.municipality, current.province].filter(Boolean)
   const uniquePlace = place.filter((value, index) => place.indexOf(value) === index).join(', ')
 
@@ -127,7 +128,7 @@ export function StationDetail({
           onClick={() => goToStation(current, 'detail')}
         >
           <Navigation aria-hidden className="size-4.5" />
-          Cómo llegar
+          {alongRoute ? 'Ver desvío en Maps' : 'Cómo llegar'}
         </Button>
         <Button
           size="lg"
@@ -141,21 +142,28 @@ export function StationDetail({
         </Button>
       </div>
 
+      {priceChanged ? (
+        <p role="status" className="mt-4 text-body-sm text-muted">
+          El precio de la ficha no coincide con el de la lista. No mostramos el ahorro estimado con el precio anterior.
+        </p>
+      ) : null}
       {cost?.netCostEur !== null && cost?.netCostEur !== undefined ? (
         <section className="mt-5 rounded-md bg-raised p-4" aria-label="Estimación">
           <div className="flex items-baseline justify-between gap-3">
-            <p className="text-body-sm text-muted">Llenar {liters} L te cuesta</p>
+            <p className="text-body-sm text-muted">Coste estimado de repostar {liters} L</p>
             <p className="tabular text-title font-semibold">{formatMoney(cost.netCostEur)}</p>
           </div>
           {cost.netSavingVsBaselineEur !== null && Math.abs(cost.netSavingVsBaselineEur) >= 0.01 ? (
             <p className={`mt-1 text-body-sm font-medium ${cost.netSavingVsBaselineEur > 0 ? 'text-cheap' : 'text-muted'}`}>
               {cost.netSavingVsBaselineEur > 0
-                ? `Ahorras ${formatMoney(cost.netSavingVsBaselineEur)} frente a ${reference}`
+                ? `Unos ${formatMoney(cost.netSavingVsBaselineEur)} menos que ${reference}`
                 : `${formatMoney(-cost.netSavingVsBaselineEur)} más que ${reference}`}
             </p>
           ) : null}
           <p className="mt-2 text-caption text-subtle">
-            Incluye {cost.travelCostEur === null ? 'el desvío' : `${formatMoney(cost.travelCostEur)} de desvío`}. Es una estimación.
+            {alongRoute
+              ? `Incluye ${formatMoney(cost.travelCostEur ?? 0)} de combustible para el desvío estimado.`
+              : `Incluye ${formatMoney(cost.travelCostEur ?? 0)} de desplazamiento extra frente a la más cercana.`}
           </p>
         </section>
       ) : null}

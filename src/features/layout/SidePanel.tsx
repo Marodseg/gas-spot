@@ -165,6 +165,7 @@ export function PanelContent({ visible, scrollRef }: PanelContentProps) {
     return (
       <Suspense fallback={<ListSkeleton count={2} />}>
         <ComparePanel
+          alongRoute={visible.assumptions.distanceBasis === 'route-detour'}
           items={visible.ranked.filter((item) => compareIds.includes(item.station.id))}
           liters={visible.assumptions.liters}
           onClose={back}
@@ -299,8 +300,8 @@ function Browse({ visible }: { visible: VisibleStations }) {
           </p>
           <button
             type="button"
-            className="-my-1 shrink-0 rounded-full px-2 py-1 font-semibold text-accent hover:bg-accent-soft"
-            onClick={() => useSession.getState().retry()}
+            className="min-h-11 shrink-0 rounded-full px-2 font-semibold text-accent hover:bg-accent-soft"
+            onClick={() => useSession.getState().retryCorridor()}
           >
             Reintentar
           </button>
@@ -316,7 +317,10 @@ function Browse({ visible }: { visible: VisibleStations }) {
 
       {status === 'error' && error ? (
         <StateMessage icon={CircleAlert} tone="error" title={error.title} description={error.message} detail={error.detail}>
-          <Button variant="secondary" onClick={() => useSession.getState().retry()}>
+          <Button
+            variant="secondary"
+            onClick={() => alongRoute ? useSession.getState().retryCorridor() : useSession.getState().retry()}
+          >
             Reintentar
           </Button>
         </StateMessage>
@@ -327,8 +331,10 @@ function Browse({ visible }: { visible: VisibleStations }) {
       {alongRoute && !loading && status !== 'error' && stationCount === 0 ? (
         <StateMessage
           icon={MapPinOff}
-          title="Sin gasolineras en el camino"
-          description={`No hay gasolineras a menos de ${CORRIDOR_KM} km de esta ruta.`}
+          title={corridorGaps > 0 ? 'Sin resultados en los tramos consultados' : 'Sin gasolineras en el camino'}
+          description={corridorGaps > 0
+            ? 'Vuelve a consultar los tramos que faltan antes de descartar esta ruta.'
+            : `No encontramos gasolineras a menos de ${CORRIDOR_KM} km de esta ruta.`}
         >
           {routeCount > 1 ? (
             <Button
@@ -389,6 +395,13 @@ function Browse({ visible }: { visible: VisibleStations }) {
         </StateMessage>
       ) : null}
 
+      {visible.ranked.length > 0 && !loading && (alongRoute || visible.recommendation?.estimate) ? (
+        <p className="px-1 text-caption text-muted">
+          {alongRoute
+            ? `Ahorro estimado con ${visible.assumptions.liters} L. Comprueba el desvío y el acceso al abrir el trayecto.`
+            : `Ahorro estimado con ${visible.assumptions.liters} L. Puedes cambiar la cantidad en Ajustes.`}
+        </p>
+      ) : null}
       {visible.ranked.length > 0 ? (
         <ol
           aria-label="Gasolineras"
@@ -409,11 +422,7 @@ function Browse({ visible }: { visible: VisibleStations }) {
         </ol>
       ) : null}
 
-      {visible.ranked.length > 0 && visible.recommendation?.estimate ? (
-        <p className="px-1 pt-1 text-caption text-subtle">
-          Recomendación estimada con {visible.assumptions.liters} L y el coste del desvío. Puedes ajustarlo en Ajustes.
-        </p>
-      ) : null}
+
     </div>
   )
 }

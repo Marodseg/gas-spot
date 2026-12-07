@@ -40,10 +40,10 @@ export const StationCard = memo(function StationCard({ item, selected, bestReaso
         onClick={() => onSelect(station.id)}
       >
         {item.isBest ? (
-          <p className="mb-2 flex items-center gap-1.5 text-caption font-semibold text-accent">
+          <p className="mb-2 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-caption font-semibold text-accent">
             <BadgeCheck aria-hidden className="size-4" />
             Recomendada
-            {bestReason ? <span className="truncate font-medium text-muted">· {bestReason}</span> : null}
+            {bestReason ? <span className="font-medium text-muted">{bestReason}</span> : null}
           </p>
         ) : null}
         <div className="flex items-start justify-between gap-3">
@@ -67,7 +67,7 @@ export const StationCard = memo(function StationCard({ item, selected, bestReaso
           <BandBadge band={item.band} label={item.bandLabel} />
           <p className="text-caption text-muted">
             {item.openStatus === 'open' ? <span className="font-semibold text-cheap">Abierta</span> : null}
-            {item.openStatus === 'closed' ? <span className="font-semibold text-high">Cerrada</span> : null}
+            {item.openStatus === 'closed' ? <span className="font-semibold text-high">Cerrada ahora</span> : null}
             {item.openStatus !== 'unknown' && update ? ' · ' : null}
             {update ? <span className={stale ? 'font-semibold text-mid' : ''}>{update.label}</span> : null}
           </p>
@@ -75,8 +75,8 @@ export const StationCard = memo(function StationCard({ item, selected, bestReaso
       </button>
       <button
         type="button"
-        aria-label={`Cómo llegar a ${station.brand}`}
-        title="Cómo llegar"
+        aria-label={station.routeKm === undefined ? `Cómo llegar a ${station.brand}` : `Ver desvío a ${station.brand} en Maps`}
+        title={station.routeKm === undefined ? 'Cómo llegar' : 'Ver desvío en Maps'}
         className="absolute right-3 bottom-3 grid size-11 place-items-center rounded-full bg-accent-soft text-accent transition-colors hover:bg-accent hover:text-accent-contrast"
         onClick={() => goToStation(station, 'card')}
       >

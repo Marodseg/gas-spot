@@ -40,6 +40,7 @@ export function switchMode(mode: SearchMode): void {
   analytics.track('mode_selected', { mode })
   const current = useSession.getState().origin
   useSession.getState().resetResults()
+  useSession.getState().setSheet('half')
   preferences.setMode(mode)
   if (mode === 'route') {
     // The place being looked at is the natural start of the trip.
@@ -47,7 +48,7 @@ export function switchMode(mode: SearchMode): void {
     if (from) chooseRouteFrom(from)
     return
   }
-  if (preferences.lastPlace) useSession.getState().setOrigin(preferences.lastPlace)
+  useSession.getState().setOrigin(preferences.lastPlace)
 }
 
 export function chooseRouteFrom(place: Place): void {
@@ -64,5 +65,8 @@ export function swapRoute(): void {
   const { routeFrom, routeTo } = usePreferences.getState()
   usePreferences.getState().swapRoute()
   if (routeTo) useSession.getState().setOrigin(routeTo)
-  else if (routeFrom) useSession.getState().resetResults()
+  else if (routeFrom) {
+    useSession.getState().resetResults()
+    useSession.getState().setOrigin(null)
+  }
 }

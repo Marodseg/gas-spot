@@ -49,11 +49,11 @@ src/
 
 `calculateBestStation` es una función pura:
 
-1. La referencia es la gasolinera con precio más cercana.
-2. El desvío son los kilómetros de más respecto a esa referencia.
+1. La referencia con precio es la más cercana o, en ruta, la de menor desvío.
+2. Cerca de un lugar se cuentan los kilómetros de más frente a la referencia. En ruta se cuenta el desvío estimado completo de cada parada, también el de la referencia.
 3. Esos kilómetros se convierten a litros con el consumo indicado y se valoran al precio de la referencia.
-4. El coste neto es `litros × precio oficial + coste del desvío`.
-5. Gana el coste neto más bajo.
+4. El coste estimado es `litros × precio oficial + combustible para el desvío`. El ahorro es la diferencia entre ambos costes estimados.
+5. Se destaca el coste más bajo. No incluye tiempo, peajes ni restricciones de acceso.
 
 El precio por litro es el dato de Precioil. El desvío se muestra siempre como estimación.
 
@@ -104,8 +104,9 @@ La búsqueda de direcciones usa [Photon](https://photon.komoot.io/), el geocodif
 
 1. `POST /v1/rutas/recorridos` devuelve hasta tres rutas por carretera con su trazado, que se simplifica (~25 m) para dibujarlo y medir sobre él.
 2. Las gasolineras salen de búsquedas por radio repartidas a lo largo del trazado (como mucho 60, de 4 en 4). Esas búsquedas no gastan puntos de rutas.
-3. Se quedan las que están a ≤ 3 km de la ruta. Cada una lleva su kilómetro de ruta y un desvío estimado: ir y volver a la ruta, en línea recta × 1,3. Por debajo de 150 m se considera “en la ruta”.
-4. Ese desvío ocupa el lugar de la distancia, así que la ordenación, la estimación de ahorro y la recomendación son las mismas que en el modo cercano. La referencia pasa a ser la gasolinera con menos desvío. El ajuste “Vuelvo al punto de partida” no se aplica, porque el desvío ya cuenta la vuelta a la ruta.
+3. Se quedan las que están a ≤ 3 km de la ruta. Cada una lleva su kilómetro de ruta y un desvío estimado: ir y volver a la ruta, en línea recta × 1,3. Por debajo de 150 m se muestra “Junto al trazado”: no se conoce el acceso real.
+4. La referencia es la gasolinera con menos desvío. El ajuste “Vuelvo al punto de partida” no se aplica, porque el desvío ya cuenta la vuelta a la ruta. “Ver desvío en Maps” permite comprobar la parada antes de salir.
+5. Si falla algún tramo, se puede reintentar la búsqueda de estaciones sin volver a calcular ni cambiar la ruta elegida.
 
 **Cupo.** Las rutas consumen puntos de un grupo propio de Precioil: cada cálculo de `recorridos` cuesta 5 de un límite diario que, en el plan actual, es de 140 puntos por cuenta (todas las claves y todos los usuarios juntos; se renueva a las 00:00 UTC). Por eso cada resultado se guarda 6 horas en `localStorage` y reabrir o recargar un viaje no gasta puntos. Cuando se agota, la app lo explica y ofrece buscar cerca. No se usa `POST /v1/rutas/repostaje` (30 puntos por llamada): con este cupo solo daría para unas cuatro búsquedas al día.
 

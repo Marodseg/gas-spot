@@ -10,6 +10,8 @@ export interface CostAssumptions {
   liters: number
   consumptionLitersPer100Km: number
   roundTrip: boolean
+  /** In route mode distance is already the full estimated detour. */
+  distanceBasis?: 'route-detour'
 }
 
 export interface StationCost {
@@ -35,9 +37,9 @@ export interface BestStationResult {
 /**
  * Coste neto = litros × precio oficial + coste estimado del desvío.
  *
- * El desvío son los kilómetros de más respecto a la gasolinera con precio
- * más cercana. Esos kilómetros se valoran al precio de esa gasolinera de
- * referencia. Con `roundTrip`, el desvío cuenta ida y vuelta.
+ * Cerca de un lugar se compara la distancia adicional sobre la estación más cercana.
+ * En ruta se cobra el desvío completo de cada estación, incluida la de referencia.
+ * Los kilómetros se valoran al precio de referencia. La ida y vuelta solo duplica la distancia fuera del modo En ruta.
  *
  * Es una estimación para decidir. No es un peaje, ni un dato oficial.
  */
@@ -45,28 +47,37 @@ export function calculateBestStation(
   stations: readonly StationQuote[],
   assumptions: CostAssumptions,
 ): BestStationResult {
-  const assumptionsValid = assumptions.liters > 0 && assumptions.consumptionLitersPer100Km >= 0
+  const assumptionsValid =
+    Number.isFinite(assumptions.liters) && assumptions.liters > 0 &&
+    Number.isFinite(assumptions.consumptionLitersPer100Km) && assumptions.consumptionLitersPer100Km >= 0
   const priced = stations.filter(
     (station): station is StationQuote & { pricePerLiter: number } =>
-      station.pricePerLiter !== null && station.distanceKm >= 0,
+      station.pricePerLiter !== null && Number.isFinite(station.pricePerLiter) && station.pricePerLiter > 0 &&
+      Number.isFinite(station.distanceKm) && station.distanceKm >= 0,
   )
   const baseline = cheapestDistance(priced)
   const cheapest = lowestPrice(priced)
   const referencePrice = baseline?.pricePerLiter ?? null
-  const tripFactor = assumptions.roundTrip ? 2 : 1
+  const alongRoute = assumptions.distanceBasis === 'route-detour'
+  const tripFactor = !alongRoute && assumptions.roundTrip ? 2 : 1
+  const estimateTravel = (km: number, price: number) =>
+    roundMoney((km * tripFactor * assumptions.consumptionLitersPer100Km * price) / 100)
 
   const rows = stations.map((station) => {
     const price = station.pricePerLiter
     const extraDistanceKm =
-      baseline && price !== null ? Math.max(0, station.distanceKm - baseline.distanceKm) : 0
-    if (!assumptionsValid || price === null || referencePrice === null || baseline === undefined) {
+      baseline && price !== null && Number.isFinite(station.distanceKm) && station.distanceKm >= 0
+        ? Math.max(0, station.distanceKm - baseline.distanceKm)
+        : 0
+    if (!assumptionsValid || price === null || !Number.isFinite(price) || price <= 0 ||
+        !Number.isFinite(station.distanceKm) || station.distanceKm < 0 || referencePrice === null || !baseline) {
       return emptyCost(station, extraDistanceKm)
     }
     const fuelCostEur = roundMoney(assumptions.liters * price)
-    const travelLiters = (extraDistanceKm * tripFactor * assumptions.consumptionLitersPer100Km) / 100
-    const travelCostEur = roundMoney(travelLiters * referencePrice)
+    const travelCostEur = estimateTravel(alongRoute ? station.distanceKm : extraDistanceKm, referencePrice)
     const netCostEur = roundMoney(fuelCostEur + travelCostEur)
     const baselineFuel = roundMoney(assumptions.liters * baseline.pricePerLiter)
+    const baselineNet = baselineFuel + (alongRoute ? estimateTravel(baseline.distanceKm, referencePrice) : 0)
     return {
       id: station.id,
       pricePerLiter: price,
@@ -76,7 +87,7 @@ export function calculateBestStation(
       travelCostEur,
       netCostEur,
       fuelSavingVsBaselineEur: roundMoney(baselineFuel - fuelCostEur),
-      netSavingVsBaselineEur: roundMoney(baselineFuel - netCostEur),
+      netSavingVsBaselineEur: roundMoney(baselineNet - netCostEur),
     }
   })
 

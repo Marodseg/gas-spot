@@ -48,6 +48,35 @@ describe('calculateBestStation', () => {
     expect(result.rows.find((row) => row.id === 3)?.netCostEur).toBeNull()
   })
 
+  it('en ruta incluye el desvío de ambas estaciones sin duplicar la vuelta', () => {
+    const result = calculateBestStation(
+      [
+        { id: 1, pricePerLiter: 1.50, distanceKm: 2 },
+        { id: 2, pricePerLiter: 1.48, distanceKm: 6 },
+      ],
+      { liters: 40, consumptionLitersPer100Km: 10, roundTrip: true, distanceBasis: 'route-detour' },
+    )
+    expect(result.baselineId).toBe(1)
+    expect(result.bestId).toBe(2)
+    expect(result.rows[0]).toMatchObject({ travelCostEur: 0.30, netCostEur: 60.30, netSavingVsBaselineEur: 0 })
+    expect(result.rows[1]).toMatchObject({ travelCostEur: 0.90, netCostEur: 60.10, netSavingVsBaselineEur: 0.20 })
+  })
+
+  it('no usa precios ni distancias no válidos para decidir la referencia', () => {
+    const result = calculateBestStation(
+      [
+        { id: 1, pricePerLiter: 0, distanceKm: 1 },
+        { id: 2, pricePerLiter: 1.5, distanceKm: Number.POSITIVE_INFINITY },
+        { id: 3, pricePerLiter: 1.6, distanceKm: 2 },
+      ],
+      assumptions,
+    )
+    expect(result.baselineId).toBe(3)
+    expect(result.bestId).toBe(3)
+    expect(result.rows[0]?.netCostEur).toBeNull()
+    expect(result.rows[1]?.netCostEur).toBeNull()
+  })
+
   it('no presenta una estimación si los litros no son válidos', () => {
     const result = calculateBestStation(
       [{ id: 1, pricePerLiter: 1.5, distanceKm: 2 }],

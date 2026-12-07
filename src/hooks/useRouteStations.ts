@@ -15,6 +15,7 @@ export function useRouteStations(): void {
   const routes = useSession((state) => state.routes)
   const routeIndex = useSession((state) => state.routeIndex)
   const retryToken = useSession((state) => state.retryToken)
+  const corridorRetryToken = useSession((state) => state.corridorRetryToken)
   const route = routes[routeIndex] ?? null
 
   useEffect(() => {
@@ -58,7 +59,7 @@ export function useRouteStations(): void {
         )
       })
     return () => controller.abort()
-  }, [mode, route])
+  }, [mode, route, corridorRetryToken])
 }
 
 function routeError(error: unknown): AppError {

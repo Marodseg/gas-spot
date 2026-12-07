@@ -3,17 +3,18 @@ import { Button } from '../../components/ui/Button'
 import { Price } from '../../components/ui/Price'
 import { StateMessage } from '../../components/ui/StateMessage'
 import type { RankedStation } from '../../utils/ranking'
-import { formatDistance, formatMoney } from '../../utils/format'
+import { formatDetour, formatDistance, formatMoney } from '../../utils/format'
 
 interface ComparePanelProps {
   items: RankedStation[]
   liters: number
+  alongRoute: boolean
   onClose: () => void
   onOpen: (id: number) => void
   onRemove: (id: number) => void
 }
 
-export function ComparePanel({ items, liters, onClose, onOpen, onRemove }: ComparePanelProps) {
+export function ComparePanel({ items, liters, alongRoute, onClose, onOpen, onRemove }: ComparePanelProps) {
   const cheapestNet = Math.min(...items.map((item) => item.cost?.netCostEur ?? Number.POSITIVE_INFINITY))
 
   return (
@@ -26,7 +27,10 @@ export function ComparePanel({ items, liters, onClose, onOpen, onRemove }: Compa
           Comparar
         </h2>
       </header>
-      <p className="mt-1 text-body-sm text-muted">Coste estimado de llenar {liters} L, desvío incluido.</p>
+      <p className="mt-1 text-body-sm text-muted">
+        {alongRoute ? `Coste estimado de repostar ${liters} L y volver a la ruta.`
+          : `Coste estimado de repostar ${liters} L, con el desplazamiento extra frente a la más cercana.`}
+      </p>
       <ul className="mt-4 space-y-3">
         {items.map((item) => {
           const net = item.cost?.netCostEur ?? null
@@ -41,11 +45,13 @@ export function ComparePanel({ items, liters, onClose, onOpen, onRemove }: Compa
                   <div className="min-w-0">
                     <Price value={item.price} size="md" />
                     <p className="truncate text-body font-semibold">{item.station.brand}</p>
-                    <p className="tabular text-body-sm text-muted">{formatDistance(item.station.distanceKm)}</p>
+                    <p className="tabular text-body-sm text-muted">{item.station.routeKm === undefined ? formatDistance(item.station.distanceKm)
+                      : `km ${Math.round(item.station.routeKm)}. ${formatDetour(item.station.distanceKm)}`}
+                    </p>
                   </div>
                   <div className="text-right">
                     <p className="tabular text-title font-semibold">{net === null ? '—' : formatMoney(net)}</p>
-                    {winner ? <p className="text-caption font-semibold text-accent">La que menos cuesta</p> : null}
+                    {winner ? <p className="text-caption font-semibold text-accent">Menor coste estimado</p> : null}
                   </div>
                 </div>
               </button>
@@ -62,6 +68,9 @@ export function ComparePanel({ items, liters, onClose, onOpen, onRemove }: Compa
           )
         })}
       </ul>
+      {alongRoute && items.length > 0 ? (
+        <p className="mt-3 text-caption text-muted">El desvío es orientativo. Comprueba el acceso con Google Maps antes de salir.</p>
+      ) : null}
       {items.length < 2 ? (
         <StateMessage
           icon={GitCompareArrows}

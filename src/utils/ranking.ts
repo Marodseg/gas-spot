@@ -76,7 +76,7 @@ function matches(station: Station, options: RankOptions): boolean {
   if (price === undefined) return false
   if (options.maxPrice !== null && price > options.maxPrice) return false
   if (options.brand && fold(station.brand) !== fold(options.brand)) return false
-  if (options.openNow && openingStatus(station.schedule, options.now) === 'closed') return false
+  if (options.openNow && openingStatus(station.schedule, options.now) !== 'open') return false
   return true
 }
 
