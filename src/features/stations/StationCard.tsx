@@ -4,7 +4,7 @@ import { BandBadge } from '../../components/ui/BandBadge'
 import { Price } from '../../components/ui/Price'
 import { describeUpdate } from '../../utils/datetime'
 import { formatDistance } from '../../utils/format'
-import { routeProximityLabel } from '../../utils/route-stops'
+import { formatRoadDetour, routeProximityLabel } from '../../utils/route-stops'
 import { goToStation } from './directions'
 import type { RankedStation } from '../../utils/ranking'
 
@@ -61,7 +61,9 @@ export const StationCard = memo(function StationCard({ item, selected, bestReaso
             <div className="shrink-0 pt-1 text-right">
               <p className="tabular text-title font-semibold">km {Math.round(station.routeKm)}</p>
               <p className="tabular text-body-sm text-muted">{routeProximityLabel(station.distanceKm)}</p>
-              <p className="text-caption text-subtle">Acceso sin comprobar</p>
+              <p className="max-w-36 text-caption text-muted">{station.roadDetour
+                ? formatRoadDetour(station.roadDetour)
+                : 'Acceso sin comprobar'}</p>
             </div>
           )}
         </div>

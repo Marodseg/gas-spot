@@ -53,10 +53,10 @@ export function FilterBar({ brands, activeFilters, alongRoute = false }: FilterB
           <ChoiceSheet
             label="Cercanía a la ruta"
             title="Distancia al trazado"
-            description="En línea recta. Junto al trazado muestra estaciones a 150 m o menos; no garantiza que puedas entrar sin salir de la carretera."
+            description="Junto al trazado mide hasta 150 m en línea recta. Desvío corto muestra solo paradas ya calculadas: hasta 500 m y 2 min extra por carretera."
             icon={<Route aria-hidden className="size-3.5 shrink-0" />}
             value={routeRange}
-            options={ROUTE_RANGES.map((value) => ({ value, label: routeRangeLabel(value) }))}
+            options={[...ROUTE_RANGES, 'checked-short' as const].map((value) => ({ value, label: routeRangeLabel(value) }))}
             highlighted={routeRange === DEFAULT_ROUTE_RANGE}
             onChange={(value) => useSession.getState().setRouteRange(value)}
           />

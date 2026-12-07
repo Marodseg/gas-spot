@@ -199,7 +199,7 @@ function Browse({ visible }: { visible: VisibleStations }) {
   const routeCount = useSession((state) => state.routes.length)
   const corridorGaps = useSession((state) => state.corridorGaps)
   const routeRangeKm = useSession((state) => state.routeRangeKm)
-  const nextRouteRange = ROUTE_RANGES.find((range) => range > routeRangeKm)
+  const nextRouteRange = typeof routeRangeKm === 'number' ? ROUTE_RANGES.find((range) => range > routeRangeKm) : undefined
   const alongRoute = mode === 'route'
 
   if (alongRoute && (!origin || !routeTo)) {
@@ -391,6 +391,15 @@ function Browse({ visible }: { visible: VisibleStations }) {
         </StateMessage>
       ) : null}
 
+      {alongRoute && !loading && visible.withFuelCount > 0 && visible.withinRouteRangeCount === 0 && routeRangeKm === 'checked-short' ? (
+        <StateMessage
+          icon={Route}
+          title="No hay desvíos cortos calculados"
+          description="Abre una gasolinera y pulsa Comprobar desvío. No incluimos paradas cuyo acceso no se haya podido comprobar."
+        >
+          <Button variant="secondary" onClick={() => useSession.getState().setRouteRange(0.15)}>Ver junto al trazado</Button>
+        </StateMessage>
+      ) : null}
       {alongRoute && !loading && visible.withFuelCount > 0 && visible.withinRouteRangeCount === 0 && nextRouteRange ? (
         <StateMessage
           icon={Route}
@@ -413,7 +422,7 @@ function Browse({ visible }: { visible: VisibleStations }) {
       {visible.ranked.length > 0 && !loading && (alongRoute || visible.recommendation?.estimate) ? (
         <p className="px-1 text-caption text-muted">
           {alongRoute
-            ? 'La distancia al trazado es en línea recta. No mide el desvío: comprueba la salida en Maps.'
+            ? 'La distancia al trazado es en línea recta. Abre una gasolinera para calcular el desvío por carretera.'
             : `Ahorro estimado con ${visible.assumptions.liters} L. Puedes cambiar la cantidad en Ajustes.`}
         </p>
       ) : null}

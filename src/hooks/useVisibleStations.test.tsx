@@ -32,4 +32,17 @@ describe('visibilidad de gasolineras en ruta', () => {
     expect(result.current.ranked.map((item) => item.cost?.netCostEur)).toEqual([60, 60, 60])
     expect(result.current.ranked.every((item) => !item.isBest)).toBe(true)
   })
+  it('solo deja en el filtro corto paradas calculadas de esta ruta', () => {
+    usePreferences.setState({ mode: 'route' })
+    const route = { id: 'a', distanceKm: 20, durationMinutes: 20, viaRoads: [], line: [] }
+    useSession.getState().setRoutes([route])
+    useSession.getState().setStations([station(1, 0.03), station(2, 0.4), station(3, 0.02)])
+    useSession.getState().saveRoadDetour(route, 2, { extraKm: 0.4, extraMinutes: 1 })
+    useSession.getState().saveRoadDetour(route, 3, { extraKm: 6, extraMinutes: 5 })
+    useSession.getState().setRouteRange('checked-short')
+    const { result } = renderHook(() => useVisibleStations())
+    expect(result.current.ranked.map(({ station }) => station.id)).toEqual([2])
+    act(() => useSession.getState().setRoutesLoading())
+    expect(useSession.getState().roadDetours).toEqual({})
+  })
 })

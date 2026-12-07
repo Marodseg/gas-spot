@@ -6,6 +6,7 @@ import { calculateBestStation, type CostAssumptions } from '../utils/best-statio
 import { openingStatus } from '../utils/opening-hours'
 import { availableBrands, rankStations, stationsWithFuel, type RankedStation } from '../utils/ranking'
 import { describeRecommendation, type RecommendationCopy } from '../utils/recommendation'
+import { isShortRoadDetour } from '../utils/route-stops'
 import { stationBrandKey } from '../utils/station-brand'
 
 export interface VisibleStations {
@@ -26,6 +27,7 @@ export interface VisibleStations {
 export function useVisibleStations(): VisibleStations {
   const stations = useSession((state) => state.stations)
   const routeRange = useSession((state) => state.routeRangeKm)
+  const roadDetours = useSession((state) => state.roadDetours)
   const fuelId = usePreferences((state) => state.fuelId)
   const sort = usePreferences((state) => state.sort)
   const openNow = usePreferences((state) => state.openNow)
@@ -54,7 +56,12 @@ export function useVisibleStations(): VisibleStations {
       ...(mode === 'route' ? { distanceBasis: 'route-detour' } : {}),
     }
     const offered = stationsWithFuel(stations, fuel)
-    const withinRange = mode === 'route' ? offered.filter((station) => station.distanceKm <= routeRange) : offered
+    const withinRange = mode === 'route'
+      ? offered.filter((station) => routeRange === 'checked-short'
+        ? isShortRoadDetour(roadDetours[station.id])
+        : station.distanceKm <= routeRange)
+        .map((station) => ({ ...station, roadDetour: roadDetours[station.id] }))
+      : offered
     const filtered = withinRange.filter((station) => {
       const price = station.prices[fuel.field]
       if (price === undefined) return false
@@ -100,6 +107,7 @@ export function useVisibleStations(): VisibleStations {
     stations,
     mode,
     routeRange,
+    roadDetours,
     availableFuelIds,
     fuelId,
     sort,

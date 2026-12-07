@@ -12,6 +12,7 @@ import { describeUpdate, formatDateTime } from '../../utils/datetime'
 import { formatDistance, formatMoney, formatPriceDelta, formatPricePerLiter } from '../../utils/format'
 import { routeProximityLabel } from '../../utils/route-stops'
 import { goToStation } from './directions'
+import { RoadDetourPanel } from './RoadDetourPanel'
 import { openingLabel, openingStatus } from '../../utils/opening-hours'
 import type { RankedStation } from '../../utils/ranking'
 
@@ -143,9 +144,7 @@ export function StationDetail({
         </Button>
       </div>
 
-      {alongRoute ? (
-        <p className="mt-2 text-caption text-muted">El acceso y el desvío no están comprobados. Maps puede calcularlos al abrir tu trayecto con la parada.</p>
-      ) : null}
+      {alongRoute ? <RoadDetourPanel station={station} /> : null}
       {priceChanged ? (
         <p role="status" className="mt-4 text-body-sm text-muted">
           El precio de la ficha no coincide con el de la lista. No mostramos el ahorro estimado con el precio anterior.

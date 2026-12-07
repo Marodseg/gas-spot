@@ -15,6 +15,11 @@ export interface Place extends Coordinates {
 export type SaleType = 'public' | 'restricted' | 'unknown'
 export type RoadMargin = 'right' | 'left' | 'none' | 'unknown'
 
+export interface RoadDetour {
+  extraKm: number
+  extraMinutes: number
+}
+
 export interface Station extends Coordinates {
   id: number
   name: string
@@ -35,6 +40,7 @@ export interface Station extends Coordinates {
   services: string | null
   /** Route mode only: kilometre of the route closest to the station. */
   routeKm?: number
+  roadDetour?: RoadDetour
 }
 
 export type SortMode = 'recommended' | 'price' | 'distance' | 'route_offset'

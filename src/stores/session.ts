@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { DEFAULT_ROUTE_RANGE, type RouteRange } from '../utils/route-stops'
-import type { AppError, LoadStatus, Panel, Place, ProvinceAverage, RouteOption, Station } from '../types/domain'
+import type { AppError, LoadStatus, Panel, Place, ProvinceAverage, RoadDetour, RouteOption, Station } from '../types/domain'
 
 /** Mobile bottom sheet positions. Ignored by the desktop sidebar. */
 export type SheetSnap = 'collapsed' | 'half' | 'full'
@@ -24,6 +24,7 @@ interface SessionState {
   routes: RouteOption[]
   routeIndex: number
   routeRangeKm: RouteRange
+  roadDetours: Record<number, RoadDetour>
   routeStatus: LoadStatus
   routeError: AppError | null
   /** Radius searches done / planned while collecting the stations along the route. */
@@ -50,6 +51,7 @@ interface SessionState {
   setRouteError: (error: AppError) => void
   selectRoute: (index: number) => void
   setRouteRange: (km: RouteRange) => void
+  saveRoadDetour: (route: RouteOption, stationId: number, detour: RoadDetour) => void
   setCorridorProgress: (progress: { done: number; total: number } | null, gaps?: number) => void
 }
 
@@ -74,6 +76,7 @@ export const useSession = create<SessionState>((set) => ({
   routes: [],
   routeIndex: 0,
   routeRangeKm: DEFAULT_ROUTE_RANGE,
+  roadDetours: {},
   routeStatus: 'idle',
   routeError: null,
   corridorProgress: null,
@@ -136,21 +139,30 @@ export const useSession = create<SessionState>((set) => ({
       routes: [],
       routeIndex: 0,
       routeRangeKm: DEFAULT_ROUTE_RANGE,
+      roadDetours: {},
       routeStatus: 'idle',
       routeError: null,
       corridorProgress: null,
       corridorGaps: 0,
     }),
-  setRoutesLoading: () => set({ routeStatus: 'loading', routeError: null, routes: [], routeIndex: 0, stations: [], status: 'idle' }),
+  setRoutesLoading: () => set((state) => ({
+    routeStatus: 'loading', routeError: null, routes: [], routeIndex: 0, stations: [], roadDetours: {}, status: 'idle',
+    routeRangeKm: state.routeRangeKm === 'checked-short' ? DEFAULT_ROUTE_RANGE : state.routeRangeKm,
+  })),
   setRoutes: (routes) => set({ routes, routeIndex: 0, routeStatus: 'ready', routeError: null }),
   setRouteError: (routeError) => set({ routeStatus: 'error', routeError }),
   selectRoute: (routeIndex) => set((state) =>
     routeIndex === state.routeIndex || !state.routes[routeIndex] ? state : {
-      routeIndex, selectedId: null, panel: 'browse', compareIds: [], stations: [],
+      routeIndex, selectedId: null, panel: 'browse', compareIds: [], stations: [], roadDetours: {},
+      routeRangeKm: state.routeRangeKm === 'checked-short' ? DEFAULT_ROUTE_RANGE : state.routeRangeKm,
       status: 'loading', error: null, corridorProgress: null, corridorGaps: 0,
     },
   ),
   setRouteRange: (routeRangeKm) => set({ routeRangeKm }),
+  saveRoadDetour: (route, stationId, detour) => set((state) => state.routes[state.routeIndex] === route
+    ? { roadDetours: { ...state.roadDetours, [stationId]: detour } }
+    : state),
+
   setCorridorProgress: (corridorProgress, gaps) =>
     set((state) => ({ corridorProgress, corridorGaps: gaps ?? state.corridorGaps })),
 }))

@@ -93,6 +93,24 @@ export function indexLine(line: readonly LngLat[]) {
   }
   return {
     lengthKm: cumulative[cumulative.length - 1] ?? 0,
+    atKm(distance: number): LngLat | null {
+      if (!first) return null
+      if (distance <= 0) return first
+      if (distance >= (cumulative[cumulative.length - 1] ?? 0)) return line[line.length - 1] ?? first
+      let lo = 1
+      let hi = line.length - 1
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1
+        if ((cumulative[mid] ?? 0) < distance) lo = mid + 1
+        else hi = mid
+      }
+      const a = line[lo - 1] ?? first
+      const b = line[lo] ?? a
+      const start = cumulative[lo - 1] ?? 0
+      const length = (cumulative[lo] ?? start) - start
+      const t = length > 0 ? (distance - start) / length : 0
+      return [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])]
+    },
     locate(point: Coordinates): RoutePosition {
       const p = project([point.longitude, point.latitude])
       let best: RoutePosition = { routeKm: 0, offRouteKm: Number.POSITIVE_INFINITY }
