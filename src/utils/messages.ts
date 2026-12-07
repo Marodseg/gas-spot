@@ -31,7 +31,15 @@ export function copyFor(code: AppErrorCode): ErrorCopy {
         message: 'Busca una ciudad o dirección, o permite la ubicación en tu navegador.',
       }
     case 'geolocation_unavailable':
-      return { title: 'No encontramos tu ubicación', message: 'Busca una ciudad, dirección o código postal.' }
+      return {
+        title: 'El dispositivo no ha dado tu ubicación',
+        message: 'Puedes seguir buscando por municipio o código postal. Para ubicarte automáticamente, revisa la Localización del dispositivo.',
+      }
+    case 'geolocation_timeout':
+      return {
+        title: 'La ubicación ha tardado demasiado',
+        message: 'Puedes buscar por municipio o código postal sin esperar a la ubicación.',
+      }
     default:
       return assertNever(code)
   }

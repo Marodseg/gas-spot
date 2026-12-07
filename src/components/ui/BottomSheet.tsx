@@ -1,3 +1,4 @@
+import { List, Map as MapIcon } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import type { SheetSnap } from '../../stores/session'
 
@@ -22,8 +23,8 @@ const MIN_COLLAPSED = 112
 
 /**
  * Map-style bottom sheet. The sheet is always full height and slides with a
- * transform (cheap to animate); the scroll area gets bottom padding equal to
- * the hidden part so the end of the list stays reachable at every snap.
+ * transform; the scroll viewport is the part actually visible above the fold.
+ * Native scrolling and focus then work inside the panel, not behind the screen.
  */
 export function BottomSheet({ snap, onSnapChange, onVisibleHeightChange, header, children, label, scrollRef }: BottomSheetProps) {
   const sheetRef = useRef<HTMLDivElement>(null)
@@ -62,7 +63,9 @@ export function BottomSheet({ snap, onSnapChange, onVisibleHeightChange, header,
     [metrics],
   )
 
-  const translate = dragOffset ?? metrics.height - visibleFor(snap)
+  const maxTranslate = Math.max(0, metrics.height - visibleFor('collapsed'))
+  const translate = Math.max(0, Math.min(maxTranslate, dragOffset ?? metrics.height - visibleFor(snap)))
+  const viewportHeight = Math.max(0, metrics.height - translate - metrics.header)
 
   useEffect(() => {
     if (metrics.height > 0) onVisibleHeightChange(visibleFor(snap))
@@ -88,7 +91,6 @@ export function BottomSheet({ snap, onSnapChange, onVisibleHeightChange, header,
     onSnapChange(best)
   }
 
-  const maxTranslate = metrics.height - visibleFor('collapsed')
 
   // Move/up are tracked on window: the finger leaves the header as soon as the drag starts.
   function startDrag(startX: number, startY: number, startTime: number) {
@@ -134,7 +136,7 @@ export function BottomSheet({ snap, onSnapChange, onVisibleHeightChange, header,
       ref={sheetRef}
       role="region"
       aria-label={label}
-      className="fixed inset-x-0 bottom-0 z-[1000] flex flex-col rounded-t-lg bg-surface shadow-lg"
+      className="fixed inset-x-0 bottom-0 z-[1000] flex flex-col rounded-t-lg bg-surface shadow-lg transition-transform duration-[260ms] ease-[var(--ease-out-soft)] motion-reduce:transition-none"
       onPointerDown={(event) => {
         // The header always drags; a collapsed sheet drags from anywhere visible.
         if (event.button !== 0) return
@@ -148,8 +150,8 @@ export function BottomSheet({ snap, onSnapChange, onVisibleHeightChange, header,
       }}
       style={{
         top: 'calc(env(safe-area-inset-top) + 8px)',
-        transform: `translate3d(0, ${Math.max(0, Math.min(maxTranslate, translate))}px, 0)`,
-        transition: dragOffset === null ? 'transform 260ms var(--ease-out-soft)' : 'none',
+        transform: `translate3d(0, ${translate}px, 0)`,
+        transition: dragOffset === null ? undefined : 'none',
         visibility: metrics.height === 0 ? 'hidden' : undefined,
         // Collapsed, the whole visible strip is a drag handle: keep the browser from claiming the touch.
         touchAction: snap === 'collapsed' ? 'none' : undefined,
@@ -165,22 +167,32 @@ export function BottomSheet({ snap, onSnapChange, onVisibleHeightChange, header,
           event.stopPropagation()
         }}
       >
-        <button
-          type="button"
-          className="flex h-6 w-full cursor-grab items-center justify-center active:cursor-grabbing"
-          aria-label={snap === 'full' ? 'Reducir panel' : 'Ampliar panel'}
-          aria-expanded={snap !== 'collapsed'}
-          onClick={() => onSnapChange(snap === 'collapsed' ? 'half' : snap === 'half' ? 'full' : 'half')}
-        >
-          <span className="h-1 w-9 rounded-full bg-line-strong" />
-        </button>
+        <div className="relative flex h-10 items-center justify-center">
+          <button
+            type="button"
+            className="flex h-full w-[40%] cursor-grab items-center justify-center rounded-full active:cursor-grabbing"
+            aria-label={snap === 'full' ? 'Reducir panel' : 'Ampliar panel'}
+            aria-expanded={snap !== 'collapsed'}
+            onClick={() => onSnapChange(snap === 'collapsed' ? 'half' : snap === 'half' ? 'full' : 'half')}
+          >
+            <span className="h-1 w-9 rounded-full bg-line-strong" />
+          </button>
+          <button
+            type="button"
+            className="absolute right-2 flex min-h-10 items-center gap-1.5 rounded-full px-2 text-caption font-semibold text-accent"
+            onClick={() => onSnapChange(snap === 'collapsed' ? 'half' : 'collapsed')}
+          >
+            {snap === 'collapsed' ? <List aria-hidden className="size-4" /> : <MapIcon aria-hidden className="size-4" />}
+            {snap === 'collapsed' ? 'Ver lista' : 'Ver mapa'}
+          </button>
+        </div>
         {header}
       </div>
       <div
         ref={scrollRef}
         inert={snap === 'collapsed'}
-        className="scroll-area min-h-0 flex-1 overflow-y-auto overscroll-contain"
-        style={{ paddingBottom: Math.max(0, metrics.height - visibleFor(snap)) + metrics.safeBottom }}
+        className="scroll-area shrink-0 overflow-y-auto overscroll-contain"
+        style={{ height: viewportHeight, paddingBottom: Math.min(metrics.safeBottom, viewportHeight) }}
       >
         {children}
       </div>

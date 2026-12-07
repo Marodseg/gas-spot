@@ -67,7 +67,10 @@ export function App() {
     // Without permission the user decides, nothing is asked on load.
     if (saved && saved.source !== 'geolocation') return
     void geolocationPermission().then((state) => {
-      if (state === 'granted') void requestLocation()
+      const { mode, lastPlace } = usePreferences.getState()
+      if (state === 'granted' && mode === 'nearby' && (!lastPlace || lastPlace.source === 'geolocation')) {
+        void requestLocation()
+      }
     })
   }, [])
 
@@ -99,6 +102,7 @@ export function App() {
           radiusKm={radiusKm}
           dark={dark}
           insets={insets}
+          visible={desktop || sheet !== 'full'}
           insetsReady={desktop || (topBarHeight > 0 && sheetHeight > 0)}
           showZoom={desktop}
           onSelect={selectStation}
@@ -179,7 +183,7 @@ export function App() {
       </main>
       <div
         ref={topBarRef}
-        className="pointer-events-none absolute inset-x-0 top-0 z-10 space-y-2 px-4 pt-[calc(env(safe-area-inset-top)+12px)]"
+        className="mobile-search-layer pointer-events-none absolute inset-x-0 top-0 z-10 space-y-2 px-4 pt-[calc(env(safe-area-inset-top)+12px)]"
       >
         <div className="pointer-events-auto flex items-start gap-2">
           <div className="min-w-0 flex-1">{mode === 'route' ? <RoutePlanner floating /> : <PlaceSearch floating />}</div>

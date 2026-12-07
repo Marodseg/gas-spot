@@ -5,7 +5,16 @@ import { useSession } from '../../stores/session'
 import type { AppError, Place, SearchMode } from '../../types/domain'
 import { appError } from '../../utils/messages'
 
+let activeLocation: AbortController | undefined
+
+function cancelLocationRequest() {
+  activeLocation?.abort()
+  activeLocation = undefined
+  if (useSession.getState().locating) useSession.getState().setLocating(false)
+}
+
 export function choosePlace(place: Place): void {
+  cancelLocationRequest()
   analytics.track('origin_selected', { source: place.source })
   usePreferences.getState().setLastPlace(place)
   useSession.getState().setOrigin(place)
@@ -18,14 +27,20 @@ export function choosePlace(place: Place): void {
  */
 export async function requestLocation(onPlace: (place: Place) => void = choosePlace): Promise<void> {
   const session = useSession.getState()
-  if (session.locating) return
+  if (activeLocation) return
+  const request = new AbortController()
+  activeLocation = request
   session.setLocating(true)
   try {
-    const place = await locate()
+    const place = await locate(request.signal)
+    if (request.signal.aborted) return
     useSession.getState().setLocating(false)
     onPlace(place)
   } catch (caught) {
+    if (request.signal.aborted) return
     useSession.getState().setLocating(false, isAppError(caught) ? caught : appError('geolocation_unavailable'))
+  } finally {
+    if (activeLocation === request) activeLocation = undefined
   }
 }
 
@@ -37,6 +52,7 @@ function isAppError(error: unknown): error is AppError {
 export function switchMode(mode: SearchMode): void {
   const preferences = usePreferences.getState()
   if (preferences.mode === mode) return
+  cancelLocationRequest()
   analytics.track('mode_selected', { mode })
   const current = useSession.getState().origin
   useSession.getState().resetResults()
@@ -52,6 +68,7 @@ export function switchMode(mode: SearchMode): void {
 }
 
 export function chooseRouteFrom(place: Place): void {
+  cancelLocationRequest()
   usePreferences.getState().setRouteFrom(place)
   useSession.getState().setOrigin(place)
 }
@@ -62,6 +79,7 @@ export function chooseRouteTo(place: Place): void {
 }
 
 export function swapRoute(): void {
+  cancelLocationRequest()
   const { routeFrom, routeTo } = usePreferences.getState()
   usePreferences.getState().swapRoute()
   if (routeTo) useSession.getState().setOrigin(routeTo)

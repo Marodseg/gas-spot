@@ -1,3 +1,4 @@
+import { requestDeadline } from '../deadline'
 import { readConfig } from '../../config/env'
 import { mapHttpError, parseJson, PrecioilError } from './errors'
 
@@ -39,25 +40,27 @@ async function precioilRequest(
 ): Promise<unknown> {
   const config = readConfig()
   const url = buildPrecioilUrl(config.baseUrl, path, options.query)
-  const timeout = AbortSignal.timeout(TIMEOUT_MS)
-  const requestSignal = options.signal ? AbortSignal.any([options.signal, timeout]) : timeout
+  const deadline = requestDeadline(TIMEOUT_MS, options.signal)
   const headers = precioilHeaders(config.apiKey)
   if (options.body !== undefined) headers.set('Content-Type', 'application/json')
   let response: Response
+  let body: unknown
   try {
     response = await fetch(url, {
       method,
       headers,
       body: options.body === undefined ? undefined : JSON.stringify(options.body),
-      signal: requestSignal,
+      signal: deadline.signal,
     })
+    body = await readBody(response)
   } catch (error) {
+    if (deadline.timedOut()) throw new PrecioilError('timeout', 'Tiempo de espera agotado.')
     if (isAbort(error)) throw error
-    if (isTimeout(error)) throw new PrecioilError('timeout', 'Tiempo de espera agotado.')
     throw new PrecioilError('network', 'No hay conexión con Precioil.')
+  } finally {
+    deadline.dispose()
   }
 
-  const body = await readBody(response)
   if (!response.ok) {
     throw mapHttpError(response.status, body, response.headers.get('Retry-After'))
   }
@@ -76,8 +79,4 @@ async function readBody(response: Response): Promise<unknown> {
 
 function isAbort(error: unknown): boolean {
   return error instanceof DOMException && error.name === 'AbortError'
-}
-
-function isTimeout(error: unknown): boolean {
-  return error instanceof DOMException && error.name === 'TimeoutError'
 }

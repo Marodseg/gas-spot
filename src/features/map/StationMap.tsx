@@ -50,6 +50,7 @@ interface StationMapProps {
   radiusKm: number
   dark: boolean
   insets: MapInsets
+  visible: boolean
   /** False until the floating UI has been measured, so the first framing accounts for it. */
   insetsReady: boolean
   showZoom: boolean
@@ -72,6 +73,7 @@ interface Live {
   radiusKm: number
   dark: boolean
   insets: MapInsets
+  visible: boolean
   selectedId: number | null
   byId: Map<number, RankedStation>
   onSelect: (id: number) => void
@@ -90,6 +92,7 @@ export function StationMap({
   radiusKm,
   dark,
   insets,
+  visible,
   insetsReady,
   showZoom,
   onSelect,
@@ -101,6 +104,7 @@ export function StationMap({
   const originMarkerRef = useRef<Marker | null>(null)
   const signatureRef = useRef('')
   const lastFlyRef = useRef('')
+  const lastFittedRoute = useRef<RouteOption | undefined>(undefined)
   const destinationMarkerRef = useRef<Marker | null>(null)
   const live = useRef<Live>({
     origin,
@@ -111,6 +115,7 @@ export function StationMap({
     radiusKm,
     dark,
     insets,
+    visible,
     selectedId,
     byId: new Map(),
     onSelect,
@@ -126,6 +131,7 @@ export function StationMap({
       radiusKm,
       dark,
       insets,
+      visible,
       selectedId,
       onSelect,
       onSearchHere,
@@ -152,7 +158,9 @@ export function StationMap({
     map.touchZoomRotate.disableRotation()
     mapRef.current = map
     const markers = markersRef.current
-    const sync = () => syncMarkers(map, markers, live.current)
+    const sync = () => {
+      if (live.current.visible) syncMarkers(map, markers, live.current)
+    }
 
     // Only moves the user makes (drag, wheel, pinch) offer "Buscar en esta zona";
     // programmatic moves such as revealing a selected station do not.
@@ -206,6 +214,7 @@ export function StationMap({
       // A new map instance (StrictMode remount, layout switch) must be framed again.
       lastFlyRef.current = ''
       signatureRef.current = ''
+      lastFittedRoute.current = undefined
       map.remove()
       mapRef.current = null
     }
@@ -233,7 +242,7 @@ export function StationMap({
   // Frame the search area once the floating UI is measured, centred in the uncovered part.
   useEffect(() => {
     const map = mapRef.current
-    if (!map || !insetsReady) return
+    if (!map || !insetsReady || !visible) return
     if (mode === 'route') {
       // Routes frame themselves; coming back to nearby must fly again.
       if (lastFlyRef.current !== '') lastFlyRef.current = 'route'
@@ -259,7 +268,7 @@ export function StationMap({
       duration: prefersReducedMotion() ? 0 : 500,
       essential: true,
     })
-  }, [origin, radiusKm, insetsReady, mode])
+  }, [origin, radiusKm, insetsReady, mode, visible])
 
   // Origin dot and search radius.
   useEffect(() => {
@@ -302,15 +311,28 @@ export function StationMap({
       .addTo(map)
   }, [destination])
 
-  // Route lines; a newly chosen route is framed between the floating UI.
+  // Keep the lines up to date; frame each chosen route only when the map is visible.
+  useEffect(() => {
+    const source = mapRef.current?.getSource(ROUTES)
+    if (isGeoJson(source)) source.setData(routesData(mode === 'route' ? routes : [], routeIndex))
+  }, [routes, routeIndex, mode])
+
   useEffect(() => {
     const map = mapRef.current
-    if (!map) return
-    const source = map.getSource(ROUTES)
-    if (isGeoJson(source)) source.setData(routesData(mode === 'route' ? routes : [], routeIndex))
+    if (!map || !visible || !insetsReady) return
     const route = mode === 'route' ? routes[routeIndex] : undefined
-    if (!route || route.line.length < 2) return
+    if (!route || route.line.length < 2) {
+      lastFittedRoute.current = undefined
+      return
+    }
+    if (lastFittedRoute.current === route) return
+    const { clientWidth: width, clientHeight: height } = map.getContainer()
+    if (width <= 0 || height <= 0) return
     const { top, bottom } = live.current.insets
+    // On small/rotated screens protect an actual visible map area rather than fitting into negative space.
+    const verticalScale = Math.min(1, Math.max(0, height - 90) / (top + bottom + 64))
+    const side = Math.min(40, Math.max(0, (width - 80) / 2))
+    lastFittedRoute.current = route
     let [west, south, east, north] = [180, 90, -180, -90]
     for (const [lng, lat] of route.line) {
       west = Math.min(west, lng)
@@ -323,9 +345,12 @@ export function StationMap({
         [west, south],
         [east, north],
       ],
-      { padding: { top: top + 32, bottom: bottom + 32, left: 40, right: 40 }, duration: prefersReducedMotion() ? 0 : 600 },
+      {
+        padding: { top: (top + 32) * verticalScale, bottom: (bottom + 32) * verticalScale, left: side, right: side },
+        duration: prefersReducedMotion() ? 0 : 600,
+      },
     )
-  }, [routes, routeIndex, mode])
+  }, [routes, routeIndex, mode, visible, insetsReady])
 
   // Station data: pushed only when something drawn changed (the list is re-ranked every minute).
   useEffect(() => {
@@ -336,24 +361,22 @@ export function StationMap({
     if (!map || !setStationData(map, stations)) return
     signatureRef.current = signature
     // sourcedata does not always fire for an emptied source; idle always does, so stale pins go away.
-    map.once('idle', () => syncMarkers(map, markersRef.current, live.current))
+    map.once('idle', () => { if (live.current.visible) syncMarkers(map, markersRef.current, live.current) })
   }, [stations])
 
-  // Selection: repaint the affected pins and bring the selected one into the uncovered area.
+  // A full sheet hides the map entirely. Defer repositioning and DOM pins until it is visible again.
   useEffect(() => {
     const map = mapRef.current
     if (!map) return
+    if (!visible) {
+      map.stop()
+      return
+    }
     syncMarkers(map, markersRef.current, live.current)
     revealSelected(map, markersRef.current, live.current)
-  }, [selectedId])
+  }, [visible, selectedId, insets.top, insets.bottom])
 
-  // The sheet may rise after a selection (collapsed → half): keep the selected pin uncovered.
-  useEffect(() => {
-    const map = mapRef.current
-    if (map) revealSelected(map, markersRef.current, live.current)
-  }, [insets.top, insets.bottom])
-
-  return <div ref={containerRef} className="h-full w-full" role="region" aria-label="Mapa de gasolineras" />
+  return <div ref={containerRef} inert={!visible} className="h-full w-full" role="region" aria-label="Mapa de gasolineras" />
 }
 
 /** What a pin shows; a list re-ranked with the same signature needs no redraw. */
@@ -510,7 +533,9 @@ function expandCluster(map: MapLibreMap, clusterId: number, center: [number, num
   const source = map.getSource(STATIONS)
   if (!isGeoJson(source)) return
   void source.getClusterExpansionZoom(clusterId).then((zoom) => {
-    map.easeTo({ center, zoom, duration: prefersReducedMotion() ? 0 : 350 })
+    if (map.getSource(STATIONS) === source) map.easeTo({ center, zoom, duration: prefersReducedMotion() ? 0 : 350 })
+  }).catch(() => {
+    // Changing route or theme can invalidate the cluster while its zoom is being calculated.
   })
 }
 
@@ -535,7 +560,7 @@ function revealSelected(map: MapLibreMap, markers: Map<string, MarkerEntry>, cur
   if (!inside) {
     // Once centred, a station still hidden in a cluster needs the extra zoom.
     map.once('moveend', () => {
-      if (current.selectedId === id && !markers.has(`s-${id}`) && map.getZoom() <= CLUSTER_MAX_ZOOM) {
+      if (current.visible && current.selectedId === id && !markers.has(`s-${id}`) && map.getZoom() <= CLUSTER_MAX_ZOOM) {
         map.easeTo({ center: lngLat, zoom: CLUSTER_MAX_ZOOM + 1, offset: visibleOffset(current.insets), duration: prefersReducedMotion() ? 0 : 300 })
       }
     })

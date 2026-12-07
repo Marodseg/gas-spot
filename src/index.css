@@ -444,3 +444,17 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* With the keyboard open suggestions must stay above the map sheet on phones. */
+.mobile-search-layer:has(input[role="combobox"]:focus) {
+  z-index: 1100;
+}
+
+/* Avoid iOS's automatic input zoom without disabling pinch zoom. */
+@media (max-width: 767px) {
+  input:not([type="radio"]):not([type="checkbox"]),
+  select,
+  textarea {
+    font-size: 1rem;
+  }
+}

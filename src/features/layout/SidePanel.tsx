@@ -204,8 +204,10 @@ function Browse({ visible }: { visible: VisibleStations }) {
     return (
       <StateMessage
         icon={Route}
-        title="Planifica tu ruta"
-        description="Elige origen y destino y te enseñamos dónde repostar por el camino."
+        title={!origin && locateError ? locateError.title : 'Planifica tu ruta'}
+        description={!origin && locateError
+          ? locateError.message
+          : 'Elige origen y destino y te enseñamos dónde repostar por el camino.'}
       >
         {origin ? null : (
           <Button loading={locating} onClick={() => void requestLocation(chooseRouteFrom)}>
@@ -244,7 +246,7 @@ function Browse({ visible }: { visible: VisibleStations }) {
 
   if (!origin) {
     return locateError ? (
-      <StateMessage icon={MapPinOff} title={locateError.title} description={locateError.message}>
+      <StateMessage icon={MapPinOff} title={locateError.title} description={locateError.message} detail={locateError.detail}>
         <Button onClick={() => focusSearch()}>
           <Search aria-hidden className="size-4" />
           Buscar un lugar

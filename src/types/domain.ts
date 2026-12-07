@@ -62,6 +62,7 @@ export type AppErrorCode =
   | 'server'
   | 'geolocation_denied'
   | 'geolocation_unavailable'
+  | 'geolocation_timeout'
 
 export interface AppError {
   code: AppErrorCode

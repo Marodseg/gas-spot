@@ -1,6 +1,7 @@
 import { LoaderCircle, LocateFixed, MapPin, Search, X } from 'lucide-react'
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { searchPlaces } from '../../api/geocode'
+import type { PlaceSuggestion } from '../../api/place-suggestions'
 import { useSession } from '../../stores/session'
 import type { Place } from '../../types/domain'
 import { choosePlace, requestLocation } from './choose-place'
@@ -43,27 +44,30 @@ export function PlaceSearch({
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(0)
-  const [result, setResult] = useState<{ query: string; places: Place[]; failed: boolean }>({
+  const [result, setResult] = useState<{ query: string; places: PlaceSuggestion[]; failed: boolean }>({
     query: '',
     places: [],
     failed: false,
   })
   const inputRef = useRef<HTMLInputElement>(null)
+  const suggestionsRef = useRef<HTMLDivElement>(null)
+  const [suggestionsHeight, setSuggestionsHeight] = useState<number>()
   const listId = useId()
   const debounced = useDebounced(query, 300)
   const queryKey = debounced.trim()
   const typed = query.trim()
   const settled = result.query === queryKey && queryKey === typed
-  // Keep the previous suggestions on screen while the next query resolves.
-  const results = typed.length >= MIN_QUERY && result.query.length >= MIN_QUERY ? result.places : []
+  // Never let an old query send the user to the wrong city while a newer one is pending.
+  const results = settled ? result.places : []
   const searching = typed.length >= MIN_QUERY && !settled
   const showPanel = open && typed.length >= MIN_QUERY
 
   useEffect(() => {
-    if (queryKey.length < MIN_QUERY) return undefined
+    if (!open || queryKey.length < MIN_QUERY) return undefined
     const controller = new AbortController()
     void searchPlaces(queryKey, sessionOrigin ?? undefined, controller.signal)
       .then((places) => {
+        if (controller.signal.aborted) return
         setActive(0)
         setResult({ query: queryKey, places, failed: false })
       })
@@ -72,10 +76,30 @@ export function PlaceSearch({
         setResult({ query: queryKey, places: [], failed: true })
       })
     return () => controller.abort()
-  }, [queryKey, sessionOrigin])
+  }, [open, queryKey, sessionOrigin])
 
-  function select(place: Place) {
-    onChoose(place)
+  useLayoutEffect(() => {
+    if (!showPanel) return undefined
+    const viewport = window.visualViewport
+    const measure = () => {
+      const top = suggestionsRef.current?.getBoundingClientRect().top
+      if (top === undefined) return
+      const bottom = viewport ? viewport.offsetTop + viewport.height : window.innerHeight
+      setSuggestionsHeight(Math.max(44, Math.min(288, Math.floor(bottom - top - 8))))
+    }
+    measure()
+    viewport?.addEventListener('resize', measure)
+    viewport?.addEventListener('scroll', measure)
+    window.addEventListener('resize', measure)
+    return () => {
+      viewport?.removeEventListener('resize', measure)
+      viewport?.removeEventListener('scroll', measure)
+      window.removeEventListener('resize', measure)
+    }
+  }, [showPanel])
+
+  function select({ label, latitude, longitude, source }: PlaceSuggestion) {
+    onChoose({ label, latitude, longitude, source })
     setQuery('')
     setOpen(false)
     inputRef.current?.blur()
@@ -124,13 +148,13 @@ export function PlaceSearch({
           onFocus={() => setOpen(true)}
           onBlur={() => setOpen(false)}
           onKeyDown={(event) => {
-            if (event.key === 'ArrowDown') {
+            if (showPanel && event.key === 'ArrowDown') {
               event.preventDefault()
               setActive((index) => Math.min(index + 1, Math.max(0, results.length - 1)))
-            } else if (event.key === 'ArrowUp') {
+            } else if (showPanel && event.key === 'ArrowUp') {
               event.preventDefault()
               setActive((index) => Math.max(index - 1, 0))
-            } else if (event.key === 'Enter' && results[active]) {
+            } else if (showPanel && event.key === 'Enter' && results[active]) {
               event.preventDefault()
               select(results[active])
             } else if (event.key === 'Escape') {
@@ -171,12 +195,17 @@ export function PlaceSearch({
         ) : null}
       </div>
       {showPanel ? (
-        <div className="animate-fade-up absolute inset-x-0 top-full z-30 mt-2 overflow-hidden rounded-md border border-line bg-surface shadow-lg">
+        <div
+          ref={suggestionsRef}
+          className="absolute inset-x-0 top-full z-30 mt-2 overflow-hidden rounded-md border border-line bg-surface shadow-lg"
+        >
           {results.length > 0 ? (
-            <ul id={listId} role="listbox" aria-label="Lugares" className="scroll-area max-h-72 overflow-auto p-1">
+            <ul id={listId} role="listbox" aria-label="Lugares" className="scroll-area max-h-72 overflow-auto overscroll-contain p-1"
+              style={{ maxHeight: suggestionsHeight }}
+            >
               {results.map((place, index) => (
                 <li
-                  key={`${place.label}-${place.latitude}`}
+                  key={place.id}
                   id={`${listId}-${index}`}
                   role="option"
                   aria-selected={index === active}
@@ -188,7 +217,10 @@ export function PlaceSearch({
                   onClick={() => select(place)}
                 >
                   <MapPin aria-hidden className="size-4 shrink-0 text-muted" />
-                  <span className="truncate">{place.label}</span>
+                  <span className="min-w-0">
+                    <span className="block truncate font-medium">{place.title}</span>
+                    <span className="block truncate text-caption text-muted">{place.description}</span>
+                  </span>
                 </li>
               ))}
             </ul>
